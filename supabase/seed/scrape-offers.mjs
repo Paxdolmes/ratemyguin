@@ -1,66 +1,24 @@
-// Proof of concept: visits London pubs' own websites and saves the text around any
-// offers or deals, for a person (or Claude) to read and turn into offers.
+// Weekly: visits pubs' own websites (respecting robots.txt, one page at a time per site) and
+//  * saves the text around offers to a file (the workflow keeps it on the scrape-data branch)
+//    for the Claude reader, read-offers.mjs, with a fingerprint so only changed pages are re-read;
+//  * finds each pub's "Book a table" link and saves it. A link the pub set itself always wins.
 // Usage: SUPABASE_ACCESS_TOKEN=… PROJECT_REF=… node scrape-offers.mjs out.jsonl [limit]
-// Respects robots.txt, identifies itself, and only reads a pub's own website.
+import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 
-const [out = 'offer-pages.jsonl', limitArg = '2000'] = process.argv.slice(2);
-const { SUPABASE_ACCESS_TOKEN: token, PROJECT_REF: ref } = process.env;
-const UA = 'ratemyGuin-offers/0.1 (+https://ratemyguin.com)';
+import { jsonb, query } from './lib/db.mjs';
+import { findBookingLink } from './lib/offers.mjs';
+import { report } from './lib/report.mjs';
+import { allowed, get, links, pool, text } from './lib/web.mjs';
 
-const r = await fetch(`https://api.supabase.com/v1/projects/${ref}/database/query`, {
-  method: 'POST',
-  headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-  body: JSON.stringify({ query: `select id, name, website, neighbourhood from public.pubs where city = 'London' and website is not null order by random() limit ${Number(limitArg)}` }),
-});
-const pubs = await r.json();
+const [out = 'offer-pages.jsonl', limitArg = '8000'] = process.argv.slice(2);
+
+const pubs = await query(`select id, name, website, city from public.pubs
+  where website is not null and closed_at is null order by id limit ${Number(limitArg)}`);
 console.log(`${pubs.length} pubs with websites`);
 
 const KEY = /(offer|deal|special|happy hour|quiz|£\s?\d|half price|% off|two for|2 for|pie|roast|burger|steak night|curry night|wings|bottomless|live music|comedy|karaoke|sunday|monday|tuesday|wednesday|thursday|friday|saturday)/i;
 const LINK = /(offer|deal|special|whats-?on|what-s-on|events?|happening|food|kitchen)/i;
-
-async function get(url, ms = 10000) {
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), ms);
-  try {
-    const res = await fetch(url, { headers: { 'user-agent': UA, accept: 'text/html' }, redirect: 'follow', signal: ctrl.signal });
-    if (!res.ok || !(res.headers.get('content-type') ?? '').includes('html')) return null;
-    return { url: res.url, html: (await res.text()).slice(0, 800000) };
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(t);
-  }
-}
-
-async function allowed(origin, path) {
-  try {
-    const res = await fetch(`${origin}/robots.txt`, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(6000) });
-    if (!res.ok) return true;
-    let applies = false;
-    const rules = [];
-    for (const line of (await res.text()).split('\n')) {
-      const [k, ...v] = line.split(':');
-      const key = k.trim().toLowerCase();
-      const val = v.join(':').trim();
-      if (key === 'user-agent') applies = val === '*' || /ratemyguin/i.test(val);
-      else if (applies && key === 'disallow' && val) rules.push(val);
-    }
-    return !rules.some((d) => path.startsWith(d));
-  } catch {
-    return true;
-  }
-}
-
-const text = (html) =>
-  html
-    .replace(/<(script|style|noscript|svg|nav|footer)[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<br\s*\/?>|<\/(p|div|li|h\d|tr|section)>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&pound;/g, '£').replace(/&#163;/g, '£').replace(/&#8217;|&rsquo;/g, "'")
-    .replace(/[ \t]+/g, ' ')
-    .replace(/\n\s*\n+/g, '\n')
-    .trim();
 
 // Only the lines that look like offers, with a little context.
 function snippets(t) {
@@ -73,34 +31,53 @@ function snippets(t) {
 }
 
 async function visit(pub) {
-  let site = pub.website.trim();
-  if (!/^https?:/i.test(site)) site = `https://${site}`;
-  let origin;
-  try { origin = new URL(site).origin; } catch { return null; }
-  if (!(await allowed(origin, new URL(site).pathname))) return { ...pub, robots: true, pages: [] };
+  const site = /^https?:/i.test(pub.website.trim()) ? pub.website.trim() : `https://${pub.website.trim()}`;
+  if (!(await allowed(site))) return { ...pub, robots: true };
   const home = await get(site);
   if (!home) return null;
+  const origin = new URL(home.url).origin;
   const pages = [{ url: home.url, text: snippets(text(home.html)) }];
-  const links = [...home.html.matchAll(/href="([^"#]+)"/gi)]
-    .map((m) => { try { return new URL(m[1], home.url); } catch { return null; } })
-    .filter((u) => u && u.origin === new URL(home.url).origin && LINK.test(u.pathname))
-    .map((u) => u.href);
-  for (const link of [...new Set(links)].slice(0, 3)) {
-    if (!(await allowed(origin, new URL(link).pathname))) continue;
-    const p = await get(link);
-    if (p) pages.push({ url: p.url, text: snippets(text(p.html)) });
+  let booking = findBookingLink(home.html, home.url);
+  const more = [...new Set(links(home.html, home.url).map((l) => l.url).filter((u) => {
+    try {
+      const x = new URL(u);
+      return x.origin === origin && LINK.test(x.pathname);
+    } catch {
+      return false;
+    }
+  }))].slice(0, 3);
+  for (const url of more) {
+    if (!(await allowed(url))) continue;
+    const p = await get(url);
+    if (!p) continue;
+    pages.push({ url: p.url, text: snippets(text(p.html)) });
+    booking ??= findBookingLink(p.html, p.url);
   }
-  return { ...pub, pages: pages.filter((p) => p.text) };
+  const kept = pages.filter((p) => p.text);
+  const hash = createHash('sha1').update(kept.map((p) => `${p.url}\n${p.text}`).join('\n')).digest('hex').slice(0, 16);
+  return { ...pub, pages: kept, booking_url: booking, hash };
 }
 
-const results = [];
-let i = 0;
-await Promise.all(Array.from({ length: 16 }, async () => {
-  while (i < pubs.length) {
-    const pub = pubs[i++];
-    const res = await visit(pub);
-    if (res?.pages?.length) results.push(res);
-  }
-}));
-writeFileSync(out, results.map((x) => JSON.stringify(x)).join('\n'));
-console.log(`${results.length} pubs with offer-like text saved to ${out}`);
+const read = [];
+let robots = 0;
+let unreadable = 0;
+await pool(pubs, 16, async (pub) => {
+  const r = await visit(pub);
+  if (!r) unreadable++;
+  else if (r.robots) robots++;
+  else read.push(r);
+});
+
+const withOffers = read.filter((r) => r.pages.length);
+writeFileSync(out, withOffers.map(({ booking_url, ...r }) => JSON.stringify(r)).join('\n'));
+
+let changed = 0;
+const rows = read.map((r) => ({ pub_id: r.id, url: r.booking_url }));
+for (let i = 0; i < rows.length; i += 1000) {
+  const [{ n }] = await query(`select private.save_booking_links(${jsonb(rows.slice(i, i + 1000))}) as n`);
+  changed += n;
+}
+
+report('### Pub websites');
+report(`- ${pubs.length} pub websites: ${read.length} read, ${robots} ask robots not to, ${unreadable} didn't answer.`);
+report(`- ${withOffers.length} mention offers or events (saved for reading). ${read.filter((r) => r.booking_url).length} have a booking link; ${changed} booking links changed this week.`);
