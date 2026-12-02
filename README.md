@@ -88,4 +88,4 @@ CI runs all three on every pull request.
 
 ## Not built yet
 
-A real map, photo upload to storage (photos stay on the phone for now), receipt checking, follows and comments in the app, pub claiming, award certificates as PDFs, QR codes, embeddable rankings, challenges and seasonal competitions, and app icons.
+Receipt upload and checking (receipts already count for more in the scores), comments on ratings, embeddable rankings for pubs' own websites, and challenges and seasonal competitions. Booking a table without leaving the app needs a booking partner (DesignMyNight, ResDiary or OpenTable); until then "Book a table" opens the pub's own booking page in an in-app browser.
