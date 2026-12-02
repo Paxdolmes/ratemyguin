@@ -1,6 +1,9 @@
+import * as Sharing from 'expo-sharing';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Share, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Platform, Pressable, Share, Text, View, type HostInstance } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { captureRef } from 'react-native-view-shot';
 
 import { Button, ScreenMessage } from '@/components/ui';
 import { Fonts } from '@/constants/theme';
@@ -11,22 +14,39 @@ const STOUT = '#17110D';
 const CREAM = '#F6EEDC';
 const GILT = '#D4A94A';
 
-// The shareable pint card: always stout and cream, whatever the phone's theme.
-// TODO: render to an image (react-native-view-shot) for Instagram stories.
+// The shareable pint card: always stout and cream, whatever the phone's theme. Shared as a
+// 1080 × 1350 picture (Instagram's portrait size), or as a link where pictures can't be made.
 export default function PintCard() {
   const { ratingId } = useLocalSearchParams<{ ratingId: string }>();
   const { ratings, pub: findPub } = useStore();
+  const card = useRef<HostInstance>(null);
+  const [busy, setBusy] = useState(false);
   const r = ratings.find((x) => x.id === ratingId);
   if (!r) return <ScreenMessage message="We couldn't find that rating." />;
   const pub = findPub(r.pubId);
   if (!pub) return <ScreenMessage message="We couldn't find that pub." />;
 
-  const share = () =>
+  const shareLink = () =>
     Share.share({ message: `${r.overall.toFixed(1)}/10 for the Guinness at ${pub.name}. Rated on ratemyGuin: https://ratemyguin.com/pub/?id=${pub.id}` }).catch(() => {});
+  const share = async () => {
+    setBusy(true);
+    try {
+      if (Platform.OS !== 'web' && (await Sharing.isAvailableAsync())) {
+        const uri = await captureRef(card, { format: 'png', result: 'tmpfile', width: 1080, height: 1350 });
+        await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: 'Share your pint' });
+        return;
+      }
+      await shareLink();
+    } catch {
+      await shareLink();
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: '#0E0A07', padding: 20, gap: 16, justifyContent: 'center' }}>
-      <View style={{ aspectRatio: 1080 / 1350, borderRadius: 24, overflow: 'hidden', backgroundColor: STOUT }}>
+      <View ref={card} collapsable={false} style={{ aspectRatio: 1080 / 1350, borderRadius: 24, overflow: 'hidden', backgroundColor: STOUT }}>
         <View style={{ backgroundColor: CREAM, paddingHorizontal: 24, paddingTop: 24, paddingBottom: 8 }}>
           <Text style={{ fontFamily: Fonts.bodySemi, fontSize: 13, color: STOUT, opacity: 0.7 }}>{[...new Set([pub.neighbourhood, pub.city])].filter(Boolean).join(', ')}</Text>
           <Text style={{ fontFamily: Fonts.display, fontSize: 28, color: STOUT }} numberOfLines={2}>
@@ -60,7 +80,12 @@ export default function PintCard() {
           </View>
         </View>
       </View>
-      <Button label="Share" onPress={share} />
+      <Button label={busy ? 'Making your picture…' : 'Share'} disabled={busy} onPress={() => void share()} />
+      {Platform.OS !== 'web' ? (
+        <Pressable accessibilityRole="button" onPress={() => void shareLink()} hitSlop={8} style={{ alignSelf: 'center' }}>
+          <Text style={{ fontFamily: Fonts.bodySemi, color: CREAM, opacity: 0.8 }}>Share a link instead</Text>
+        </Pressable>
+      ) : null}
       <Button kind="secondary" label="Done" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
     </View>
   );
