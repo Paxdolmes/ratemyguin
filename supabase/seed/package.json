@@ -1,0 +1,11 @@
+{
+  "name": "ratemyguin-weekly-jobs",
+  "private": true,
+  "description": "The weekly jobs that keep pubs, offers and booking links up to date. Only read-offers.mjs needs these packages.",
+  "scripts": {
+    "test": "node --test '*.test.mjs'"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0"
+  }
+}
