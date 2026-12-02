@@ -59,8 +59,8 @@ function Owners() {
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-pub">ratemyGuin for pubs</p>
           <h1 className="font-display text-5xl font-semibold leading-[0.95] md:text-6xl">Pour a better pint. Prove it.</h1>
           <p className="max-w-2xl text-base leading-relaxed text-muted-foreground text-pretty">
-            Claim your pub to keep its details right, show your cellar care, reply to drinkers and see anonymised trends in
-            your pour, all free. ratemyGuin for Pubs adds quality alerts, local comparisons, events and offers. Nothing here can change your score: only pints can.
+            Claim your pub to keep its details right, show your cellar care, post offers and events, reply to drinkers and see
+            anonymised trends in your pour, all free. ratemyGuin for Pubs adds quality alerts, local comparisons and a photo gallery. Nothing here can change your score: only pints can.
           </p>
         </div>
       </section>

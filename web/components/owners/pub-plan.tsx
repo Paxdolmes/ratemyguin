@@ -97,7 +97,17 @@ export function PubPlanSection({ pub }: { pub: Pub }) {
   }, [pub.slug, paid])
 
   if (plan === undefined) return <div className="h-40 animate-pulse rounded-3xl bg-cream" />
-  if (!plan) return <Upgrade pub={pub} />
+  // Offers and events are free for every claimed pub; the rest is the paid plan.
+  if (!plan)
+    return (
+      <div className="flex flex-col gap-6">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <EventsCard pubId={pub.slug} />
+          <OffersCard pubId={pub.slug} />
+        </div>
+        <Upgrade pub={pub} />
+      </div>
+    )
 
   return (
     <div className="flex flex-col gap-6">
@@ -158,8 +168,7 @@ export function Upgrade({ pub }: { pub: Pub }) {
     [AlertTriangle, "Quality alerts", "An email when your pour or temperature scores dip, so you can check the lines that day."],
     [MapPinned, "Local comparison", "How you rank against the 10 nearest pubs, and what drinkers praise there."],
     [Clock, "Best and worst times", "Which days and hours your pint scores highest, for your rotas."],
-    [CalendarDays, "Events and photos", "Quiz nights, live sport and a photo gallery on your pub page."],
-    [Tag, "Offers near me", "Up to three offers at a time, shown to drinkers nearby."],
+    [CalendarDays, "Photo gallery", "Up to 12 photos of your pub, your pints and your garden on your page."],
     [Award, "Award kit", "Your badge for menus and your website."],
   ]
   return (
