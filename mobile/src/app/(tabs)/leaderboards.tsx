@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PubRow } from './discover';
 import { Trophy, Users } from 'lucide-react-native';
 
+import { PriceIndexCard } from '@/components/price-index';
 import { Body, Card, EmptyState, H1, H2, Initials, Segmented, Small } from '@/components/ui';
 import { Fonts, usePalette } from '@/constants/theme';
 import { MIN_RATINGS_FOR_INDEX } from '@/domain/scores';
@@ -61,6 +62,7 @@ export default function Leaderboards() {
             <PubRow key={p.id} pub={p} rank={i + 1} />
           ))}
           {topPubs.length === 0 ? <EmptyState icon={<Trophy size={22} color={c.inkSubtle} />} title="No pubs ranked yet" body="Rankings fill up as people rate pints." /> : null}
+          <PriceIndexCard city="London" />
         </>
       ) : (
         <>

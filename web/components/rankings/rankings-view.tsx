@@ -9,6 +9,7 @@ import { FilterChips, type Filters, type SortKey } from "./filter-chips"
 import { LeagueTable, type LeagueRow } from "./league-table"
 import { LocationPicker } from "./location-picker"
 import { FeaturedStrip } from "./featured-strip"
+import { PriceIndex } from "./price-index"
 import { useMediaQuery } from "@/hooks/use-media-query"
 import { PubBadge } from "@/components/pub/pub-badge"
 import { usePubs } from "@/lib/live"
@@ -204,6 +205,8 @@ export function RankingsView() {
             )}
           </div>
         )}
+
+        <PriceIndex city="London" />
 
         <section aria-labelledby="unrated-heading" className="mt-4 flex flex-col gap-4 rounded-2xl bg-cream p-5 md:p-6">
           <div className="flex flex-col gap-1">

@@ -733,6 +733,13 @@ export async function openings(): Promise<Opening[]> {
     blurb: o.blurb, sourceName: o.source_name, sourceUrl: o.source_url, pubId: o.pub_id,
   }))
 }
+/** The middle price paid for a pint each month in a city (months with at least five prices). */
+export async function priceIndex(city = "London"): Promise<{ month: string; pence: number; pints: number }[]> {
+  const { data } = await supabase.rpc("price_index", { p_city: city })
+  type Row = { month: string; median_pence: number; pints: number }
+  return ((data ?? []) as Row[]).map((r) => ({ month: r.month, pence: r.median_pence, pints: r.pints }))
+}
+
 export type MapChange = { pubId: string; name: string; area: string | null; kind: "new" | "renamed" | "reopened"; oldName: string | null; on: string }
 
 /** Pubs that appeared, reopened or changed name on OpenStreetMap lately, found by the weekly refresh. */
