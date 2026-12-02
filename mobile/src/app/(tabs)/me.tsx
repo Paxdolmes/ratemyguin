@@ -28,7 +28,7 @@ export default function Me() {
   const switchDigest = async (on: boolean) => {
     setDigest(on);
     if (!on) return void turnOffDigest();
-    const why = await turnOnDigest(city);
+    const why = await turnOnDigest(city).catch(() => 'Something went wrong. Please try again.');
     if (why) {
       setDigest(false);
       Alert.alert("Couldn't switch on the digest", why);

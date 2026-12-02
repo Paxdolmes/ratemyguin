@@ -36,7 +36,13 @@ export async function turnOnDigest(city: string): Promise<string | null> {
   let { status } = await Notifications.getPermissionsAsync();
   if (status !== 'granted') ({ status } = await Notifications.requestPermissionsAsync());
   if (status !== 'granted') return 'Notifications are off for ratemyGuin. You can turn them on in Settings.';
-  const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
+  let token: string;
+  try {
+    ({ data: token } = await Notifications.getExpoPushTokenAsync({ projectId }));
+  } catch {
+    // No Apple push key for this app yet, or no connection.
+    return "Notifications aren't set up for this version of the app yet. Please try again later.";
+  }
   const { error } = await supabase.rpc('save_push_token', { p_token: token, p_city: city, p_platform: Platform.OS === 'ios' ? 'ios' : 'android' });
   if (error) return 'Please sign in again, then try once more.';
   await AsyncStorage.setItem(KEY, token).catch(() => {});
