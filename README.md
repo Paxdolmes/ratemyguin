@@ -50,10 +50,19 @@ Without Supabase settings the apps run in **demo mode** with eight made-up Londo
 
 The Supabase project is `yhttayboxljswczexspg` (London). The apps use it whenever `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` are set: test and store builds get them from `mobile/eas.json`, and for local runs copy `mobile/.env.example` to `mobile/.env.local`. Without them the apps run in demo mode. Only the publishable key goes in the app, never the secret key.
 
-Two GitHub Actions workflows look after the database. Both need the repository secrets `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD`.
+GitHub Actions workflows look after the database. They need the repository secret `SUPABASE_ACCESS_TOKEN` (and Deploy Supabase also `SUPABASE_DB_PASSWORD`).
 
 - **Deploy Supabase** runs on every merge that touches `supabase/`. It applies new migrations and sets the sign-in code email.
-- **Load pubs from OpenStreetMap** is run by hand from the Actions tab. It adds every named pub in London, Dublin or Manchester and is safe to run again. Pub data © OpenStreetMap contributors.
+- **Weekly refresh** runs every Monday at 04:17 UTC, with nobody needed, and can be run by hand from the Actions tab:
+  1. Reloads every pub in London, Dublin and Manchester from OpenStreetMap. New pubs appear, renamed ones update (and show under New on the map), and pubs missing from the map for two weeks are marked closed: hidden, never deleted, so their ratings stay. A download missing more than 10% of a city is refused. Owners' own hours and website are kept.
+  2. Renews offers found on pubs' websites while the page still shows them; the rest lapse after four weeks.
+  3. Visits pub websites (respecting `robots.txt`, one page at a time per site) for offers and "Book a table" links. The text is kept on the `scrape-data` branch.
+  4. With an `ANTHROPIC_API_KEY` secret, Claude reads the pages that changed and adds new offers, labelled "From the pub's website" with a link. It uses Claude Haiku 5.5 unless the `OFFERS_MODEL` repository variable names another model; a typical week costs a few cents. Run the workflow by hand with **check** ticked to score a model against the 39 offers checked by hand in November before trusting it.
+  5. Sends the weekly push digest to phones that switched it on (Expo's push service, free; an optional `EXPO_ACCESS_TOKEN` secret if push security is on).
+
+  GitHub Actions is free for public repositories. GitHub only runs schedules from `main`, and switches them off after 60 days without activity in a public repository; the workflow re-enables itself each week, and if it is ever switched off, **Enable workflow** on its Actions page turns it back on.
+- **Load pubs from OpenStreetMap** is run by hand to load one area now. Pub data © OpenStreetMap contributors.
+- **Quality alerts** emails pubs on the paid plan each morning when their pint scores dip (needs `RESEND_API_KEY`).
 
 Sign-in is by email code. Supabase's built-in email sender only allows a few emails an hour, so add your own SMTP provider (Auth → SMTP settings) before inviting testers.
 
@@ -61,10 +70,11 @@ Sign-in is by email code. Supabase's built-in email sender only allows a few ema
 
 ```bash
 cd mobile && npm run typecheck && npx eslint . && npm test
+cd supabase/seed && npm ci && npm test   # the weekly jobs
 supabase/tests/run.sh   # needs psql and Postgres with PostGIS (PG* env vars)
 ```
 
-CI runs both on every pull request.
+CI runs all three on every pull request.
 
 ## Screenshots (demo mode)
 
@@ -78,4 +88,4 @@ CI runs both on every pull request.
 
 ## Not built yet
 
-A real map, photo upload to storage (photos stay on the phone for now), receipt checking, follows and comments in the app, pub claiming, award certificates as PDFs, QR codes, embeddable rankings, challenges and seasonal competitions, and app icons.
+Receipt upload and checking (receipts already count for more in the scores), comments on ratings, embeddable rankings for pubs' own websites, and challenges and seasonal competitions. Booking a table without leaving the app needs a booking partner (DesignMyNight, ResDiary or OpenTable); until then "Book a table" opens the pub's own booking page in an in-app browser.
