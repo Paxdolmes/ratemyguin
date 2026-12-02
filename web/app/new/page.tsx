@@ -4,20 +4,23 @@ import Link from "next/link"
 import { useEffect, useState } from "react"
 import { ArrowUpRight, Sparkles } from "lucide-react"
 import { PubBadge } from "@/components/pub/pub-badge"
-import { openings, recentlyOpenedPubs, type Opening } from "@/lib/live"
+import { newOnTheMap, openings, recentlyOpenedPubs, type MapChange, type Opening } from "@/lib/live"
 import { pubHref, type Pub } from "@/lib/pubs"
 import { cn } from "@/lib/utils"
 
 export default function NewOpeningsPage() {
   const [list, setList] = useState<Opening[] | null>(null)
   const [osm, setOsm] = useState<Pub[]>([])
+  const [changes, setChanges] = useState<MapChange[]>([])
   const [tab, setTab] = useState<"open" | "coming_soon">("open")
   useEffect(() => {
     openings().then(setList).catch(() => setList([]))
     recentlyOpenedPubs().then(setOsm).catch(() => {})
+    newOnTheMap("London").then(setChanges).catch(() => {})
   }, [])
   const named = new Set((list ?? []).map((o) => o.pubId).filter(Boolean))
   const extra = osm.filter((p) => !named.has(p.slug))
+  const spotted = changes.filter((m) => !named.has(m.pubId) && !extra.some((p) => p.slug === m.pubId))
   const shown = (list ?? []).filter((o) => o.status === tab)
   const soon = (list ?? []).filter((o) => o.status === "coming_soon").length
 
@@ -110,6 +113,29 @@ export default function NewOpeningsPage() {
                         {p.area}
                         {p.openedOn ? ` · ${new Date(p.openedOn).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}` : ""}
                       </span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {tab === "open" && spotted.length > 0 && (
+          <section aria-labelledby="osm-changes" className="flex flex-col gap-3">
+            <h2 id="osm-changes" className="flex items-center gap-2 font-display text-2xl font-semibold">
+              <Sparkles className="size-5 text-pub" aria-hidden="true" /> Spotted on the map lately
+            </h2>
+            <p className="text-sm text-muted-foreground">New, reopened and renamed pubs in the last eight weeks. Checked every Monday.</p>
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {spotted.map((m) => (
+                <li key={m.pubId}>
+                  <Link href={`/pub/?id=${m.pubId}`} className="flex flex-col rounded-2xl border border-border bg-paper p-3 hover:bg-cream">
+                    <span className="text-xs font-semibold text-pub">
+                      {m.kind === "new" ? "New on the map" : m.kind === "reopened" ? "Reopened" : `New name, was ${m.oldName}`}
+                    </span>
+                    <span className="truncate font-display text-lg font-semibold">{m.name}</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {[m.area, new Date(m.on).toLocaleDateString("en-GB", { day: "numeric", month: "short" })].filter(Boolean).join(" · ")}
                     </span>
                   </Link>
                 </li>

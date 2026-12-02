@@ -733,6 +733,15 @@ export async function openings(): Promise<Opening[]> {
     blurb: o.blurb, sourceName: o.source_name, sourceUrl: o.source_url, pubId: o.pub_id,
   }))
 }
+export type MapChange = { pubId: string; name: string; area: string | null; kind: "new" | "renamed" | "reopened"; oldName: string | null; on: string }
+
+/** Pubs that appeared, reopened or changed name on OpenStreetMap lately, found by the weekly refresh. */
+export async function newOnTheMap(city = "London", weeks = 8): Promise<MapChange[]> {
+  const { data } = await supabase.rpc("new_on_the_map", { p_city: city, p_weeks: weeks })
+  type Row = { pub_id: string; name: string; neighbourhood: string | null; kind: MapChange["kind"]; old_name: string | null; detected_on: string }
+  return ((data ?? []) as Row[]).map((r) => ({ pubId: r.pub_id, name: r.name, area: r.neighbourhood, kind: r.kind, oldName: r.old_name, on: r.detected_on }))
+}
+
 /** Pubs OpenStreetMap says opened in the last 18 months. */
 export async function recentlyOpenedPubs(): Promise<Pub[]> {
   const since = new Date(Date.now() - 548 * 86400000).toISOString().slice(0, 10)
