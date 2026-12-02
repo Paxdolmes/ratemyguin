@@ -27,17 +27,16 @@ set session_replication_role = origin;
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c9';
 
--- Without a plan: no paid tools, no events, no offers.
+-- Without a plan: no paid tools, but events and offers are free for any claimed pub.
 do $$ begin
   perform public.pub_local_comparison('00000000-0000-0000-0000-000000000c91');
   raise exception 'comparison needs a plan';
 exception when sqlstate 'P0402' then null;
 end $$;
-do $$ begin
-  insert into public.pub_events (pub_id, kind, title, starts_at) values ('00000000-0000-0000-0000-000000000c91', 'quiz', 'Quiz night', now() + interval '2 days');
-  raise exception 'events need a plan';
-exception when insufficient_privilege then null;
-end $$;
+insert into public.pub_events (pub_id, kind, title, starts_at) values ('00000000-0000-0000-0000-000000000c91', 'quiz', 'Free quiz night', now() + interval '3 days');
+insert into public.offers (pub_id, kind, title, ends_on) values ('00000000-0000-0000-0000-000000000c91', 'food', 'Sunday roast for £12', current_date + 6);
+delete from public.pub_events where title = 'Free quiz night';
+delete from public.offers where title = 'Sunday roast for £12';
 do $$ begin
   assert (select count(*) from public.pub_plans) = 0, 'no plan yet';
 end $$;
