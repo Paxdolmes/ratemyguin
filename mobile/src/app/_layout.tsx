@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Pressable, Text, useColorScheme, View } from 'react-native';
 
+import { NotificationTaps } from '@/components/notification-taps';
 import { Colors } from '@/constants/theme';
 import { AuthProvider } from '@/lib/auth';
 import { installCrashReporting, reportError } from '@/lib/crash';
@@ -64,6 +65,7 @@ export default function RootLayout() {
             <Stack.Screen name="sign-in" options={{ presentation: 'modal', title: '' }} />
             <Stack.Screen name="card/[ratingId]" options={{ presentation: 'modal', title: 'Share your pint', headerStyle: { backgroundColor: '#0E0A07' }, headerTintColor: '#F6EEDC', headerTitleStyle: { fontFamily: 'Jost_600SemiBold', color: '#F6EEDC' } }} />
           </Stack>
+          <NotificationTaps />
           <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         </ThemeProvider>
       </StoreProvider>

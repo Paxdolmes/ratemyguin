@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "Privacy policy · ratemyGuin" }
 
 export default function Privacy() {
   return (
-    <LegalPage eyebrow="Privacy" title="Your data, plainly." updated="3 November 2026">
+    <LegalPage eyebrow="Privacy" title="Your data, plainly." updated="2 December 2026">
       <p>
         ratemyGuin is an independent guide to the Guinness in London&apos;s pubs and beyond. This page explains what we collect, why, and what
         you can do about it. We are the data controller under UK GDPR. Questions: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
@@ -17,6 +17,8 @@ export default function Privacy() {
         <li><b>Your ratings:</b> scores, tags, notes, the date of your visit, and any photo you add. These are public unless you rate anonymously or make your profile private.</li>
         <li><b>Where you rated from:</b> when you rate, your phone or browser shares its location once so we can check you were at the pub (within 75 metres). We store that point with the rating to mark it verified and never show it to anyone.</li>
         <li><b>Your lists, follows and blocks.</b></li>
+        <li><b>The weekly digest, if you switch it on in the app:</b> your phone&apos;s push notification token and the city to send news about, never your location. Switch it off (or sign out) and the token is deleted.</li>
+        <li><b>Crash reports:</b> when the app or site hits an error, the error message, the screen, the app version and, if you&apos;re signed in, your account, so we can fix it.</li>
         <li><b>If you run a pub:</b> your claim details, venue updates, replies, and, if you pay for ratemyGuin for Pubs, billing details handled by Stripe. We never see your card number.</li>
         <li><b>Technical data:</b> the basics any website receives, such as your IP address and browser, kept briefly by our hosting providers for security.</li>
       </ul>
@@ -37,8 +39,13 @@ export default function Privacy() {
         <li>Resend (sign-in and alert emails)</li>
         <li>Stripe (payments from pubs only)</li>
         <li>OpenStreetMap (map tiles; your browser fetches these directly)</li>
-        <li>Expo and Apple (to deliver the iPhone app)</li>
+        <li>Expo, Apple and Google (to deliver the app and, if you switch on the digest, its notifications)</li>
       </ul>
+      <p>
+        Pub details come from OpenStreetMap. Offers and booking links are found on pubs&apos; own public web pages, read automatically
+        (partly by Anthropic&apos;s Claude); none of your data is involved. When you tap Book a table, the pub&apos;s booking page opens, often on
+        a booking service such as OpenTable: what you enter there goes to them, under their privacy policy, not to us.
+      </p>
 
       <h2>How long we keep it</h2>
       <p>For as long as you have an account. When you delete your account, your profile, ratings, photos, lists and follows are deleted straight away. Backups roll off within 30 days.</p>

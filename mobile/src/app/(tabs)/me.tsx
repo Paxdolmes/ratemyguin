@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Alert, Linking, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Beer, ChevronRight, Users } from 'lucide-react-native';
@@ -8,15 +8,32 @@ import { Beer, ChevronRight, Users } from 'lucide-react-native';
 import { Body, Button, Card, EmptyState, H1, H2, Initials, Small } from '@/components/ui';
 import { Fonts, usePalette } from '@/constants/theme';
 import { deleteAccount, signOut, useAuth } from '@/lib/auth';
+import { digestIsOn, turnOffDigest, turnOnDigest } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
 import { formatPrice, useStore } from '@/lib/store';
 
 export default function Me() {
   const c = usePalette();
   const insets = useSafeAreaInsets();
-  const { myRatings, ratings, me, friends, pub, live } = useStore();
+  const { myRatings, ratings, me, friends, pub, live, pubs } = useStore();
   const { status } = useAuth();
   const friendFeed = ratings.filter((r) => friends.has(r.userId)).slice(0, 8);
+  // The weekly digest: news for the city of the nearest pub we know of.
+  const city = useMemo(() => [...pubs].sort((a, b) => (a.distanceM ?? Infinity) - (b.distanceM ?? Infinity))[0]?.city ?? 'London', [pubs]);
+  const [digest, setDigest] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!live || status !== 'ready' || Platform.OS === 'web') return;
+    digestIsOn().then(setDigest, () => setDigest(false));
+  }, [live, status]);
+  const switchDigest = async (on: boolean) => {
+    setDigest(on);
+    if (!on) return void turnOffDigest();
+    const why = await turnOnDigest(city);
+    if (why) {
+      setDigest(false);
+      Alert.alert("Couldn't switch on the digest", why);
+    }
+  };
   const [lists, setLists] = useState<{ id: string; name: string; pubs: { id: string; name: string }[] }[]>([]);
   useEffect(() => {
     if (!live || status !== 'ready') return;
@@ -145,6 +162,15 @@ export default function Me() {
       {live ? (
         <>
           <H2>Account</H2>
+          {digest !== null ? (
+            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Body style={{ fontFamily: Fonts.bodySemi }}>Weekly digest</Body>
+                <Small>A notification on Monday mornings when there are new offers or new pubs in {city}.</Small>
+              </View>
+              <Switch accessibilityLabel="Weekly digest" value={digest} onValueChange={(on) => void switchDigest(on)} />
+            </Card>
+          ) : null}
           <Card style={{ gap: 12 }}>
             {(
               [
@@ -171,7 +197,7 @@ export default function Me() {
               <ChevronRight size={16} color={c.inkSubtle} />
             </Pressable>
           </Card>
-          <Button kind="secondary" label="Sign out" onPress={() => void signOut()} />
+          <Button kind="secondary" label="Sign out" onPress={() => void turnOffDigest().finally(() => void signOut())} />
           <Pressable accessibilityRole="button" onPress={confirmDelete} style={{ alignSelf: 'center', padding: 8 }}>
             <Body style={{ color: c.danger }}>Delete my account</Body>
           </Pressable>
