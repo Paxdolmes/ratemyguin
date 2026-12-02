@@ -30,6 +30,13 @@ export type PubExtras = {
   imageUrl?: string | null;
   venueNote?: string | null;
   linesCleanedOn?: string | null;
+  phone?: string | null;
+  /** The pub's "Book a table" page: its own, or the one on its website. */
+  bookingUrl?: string | null;
+  /** Whether it takes bookings, from OpenStreetMap: yes, no, required or recommended. */
+  reservation?: string | null;
+  /** Closed for good. Old links still open its page, but it isn't listed or rateable. */
+  closed?: boolean;
 };
 
 /** A pub as the app shows it. Atmosphere and hours are null when nobody has told us yet. */
@@ -198,7 +205,40 @@ type DirectoryRow = {
   image_url?: string | null;
   venue_note?: string | null;
   lines_cleaned_on?: string | null;
+  phone?: string | null;
+  booking_url?: string | null;
+  reservation?: string | null;
+  closed?: boolean;
 };
+
+type ClosedRow = Pick<DirectoryRow, 'id' | 'name' | 'address' | 'neighbourhood' | 'city' | 'country' | 'lat' | 'lng'>;
+
+/** A closed pub as a directory row with no scores, so its old page can say it has closed. */
+const closedRow = (r: ClosedRow): DirectoryRow => ({
+  ...r,
+  atmosphere: null,
+  opening_hours: null,
+  rating_count: 0,
+  verified_share: null,
+  average_overall: null,
+  pour: null,
+  taste_temperature: null,
+  consistency: null,
+  atmosphere_service: null,
+  value: null,
+  median_price_pence: null,
+  excellence_index: null,
+  award: null,
+  closed: true,
+});
+
+/** pub_directory leaves out pubs that have closed; add the ones asked for by id from closed_pubs. */
+async function withClosed(ids: string[], rows: DirectoryRow[]): Promise<DirectoryRow[]> {
+  const missing = ids.filter((id) => !rows.some((r) => r.id === id));
+  if (missing.length === 0) return rows;
+  const { data } = await supabase.from('closed_pubs').select('id, name, address, neighbourhood, city, country, lat, lng').in('id', missing);
+  return [...rows, ...((data ?? []) as ClosedRow[]).map(closedRow)];
+}
 
 type RatingRow = {
   id: string;
@@ -245,6 +285,10 @@ function toPub(r: DirectoryRow, here: { lat: number; lng: number }): PubWithScor
     imageUrl: r.image_url ?? null,
     venueNote: r.venue_note ?? null,
     linesCleanedOn: r.lines_cleaned_on ?? null,
+    phone: r.phone ?? null,
+    bookingUrl: r.booking_url ?? null,
+    reservation: r.reservation ?? null,
+    closed: Boolean(r.closed),
     score: {
       index: r.excellence_index,
       ratingCount: r.rating_count,
@@ -382,7 +426,7 @@ function LiveStore({ children }: { children: ReactNode }) {
         const ids = [...new Set((mine.data as RatingRow[]).map((r) => r.pub_id))].slice(0, 300);
         if (ids.length) {
           const visited = await supabase.from('pub_directory').select('*').in('id', ids);
-          if (visited.data) mergePubs(visited.data as DirectoryRow[]);
+          if (visited.data) mergePubs(await withClosed(ids, visited.data as DirectoryRow[]));
         }
       }
       const f = await supabase.from('follows').select('followee').eq('follower', profile.id);
@@ -404,7 +448,7 @@ function LiveStore({ children }: { children: ReactNode }) {
       supabase.from('pub_directory').select('*').eq('id', id),
       supabase.from('public_ratings').select(RATING_COLUMNS).eq('pub_id', id).order('rated_at', { ascending: false }).limit(50),
     ]);
-    if (p.data) mergePubs(p.data as DirectoryRow[]);
+    if (p.data) mergePubs(await withClosed([id], p.data as DirectoryRow[]));
     if (r.data) mergeRatings(r.data as RatingRow[]);
   }, []);
 
@@ -483,7 +527,8 @@ function LiveStore({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<Store>(() => {
-    const pubs = [...pubRows.values()].map((r) => toPub(r, here));
+    const all = [...pubRows.values()].map((r) => toPub(r, here));
+    const pubs = all.filter((p) => !p.closed); // closed pubs open from old links, but aren't listed
     const list = [...ratings.values()].sort((a, b) => Date.parse(b.ratedAt) - Date.parse(a.ratedAt));
     const me = profile ? { id: profile.id, name: profile.displayName, handle: profile.handle, city: '' } : null;
     const people = new Map<string, Person>();
@@ -495,7 +540,7 @@ function LiveStore({ children }: { children: ReactNode }) {
       error,
       ratings: list,
       pubs,
-      pub: (id) => pubs.find((p) => p.id === id),
+      pub: (id) => all.find((p) => p.id === id),
       ratingsFor: (pubId) => list.filter((r) => r.pubId === pubId),
       loadPub,
       myRatings: me ? list.filter((r) => r.userId === me.id) : [],

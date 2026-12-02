@@ -57,6 +57,7 @@ do $$ declare r jsonb; begin
   assert (select closed_at from public.pubs where id = '00000000-0000-0000-7e57-000000000d04') is not null, 'closed after two weeks';
   assert exists (select 1 from public.pubs where id = '00000000-0000-0000-7e57-000000000d04'), 'but never deleted';
   assert not exists (select 1 from public.pub_directory where id = '00000000-0000-0000-7e57-000000000d04'), 'closed pubs are hidden';
+  assert (select name from public.closed_pubs where id = '00000000-0000-0000-7e57-000000000d04') = 'The Last Orders', 'but old links can say it closed';
   assert not exists (select 1 from public.offers_near(52.0, -1.503, 500) where pub_id = '00000000-0000-0000-7e57-000000000d04'), 'and so are their offers';
   assert exists (select 1 from public.pub_changes where city = 'Testford' and kind = 'closed' and old_name = 'The Last Orders'), 'closure logged';
 end $$;

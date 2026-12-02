@@ -217,6 +217,16 @@ language sql stable set search_path = public, extensions as $$
 $$;
 grant execute on function public.offers_near(double precision, double precision, int) to anon, authenticated;
 
+-- Closed pubs, so old links to them (Passport stamps, a shared link) can still say what happened.
+create view public.closed_pubs with (security_invoker = false) as
+select p.id, p.name, p.address, p.neighbourhood, p.city, p.country,
+  extensions.st_y(p.location::extensions.geometry) as lat,
+  extensions.st_x(p.location::extensions.geometry) as lng,
+  p.closed_at
+from public.pubs p
+where p.closed_at is not null;
+grant select on public.closed_pubs to anon, authenticated;
+
 create function public.ratings_refuse_closed_pubs() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin

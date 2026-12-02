@@ -47,10 +47,13 @@ type DirectoryRow = {
   accreditations: AccreditationKey[] | null
   venue_updated_at: string | null
   claimed: boolean | null
+  phone?: string | null
+  booking_url?: string | null
+  reservation?: string | null
 }
 
 const COLS =
-  "id,name,address,neighbourhood,city,country,atmosphere,lat,lng,rating_count,verified_share,pour,taste_temperature,consistency,atmosphere_service,value,median_price_pence,excellence_index,website,brand,logo_url,image_url,pint_score,pub_score,price_updated_at,under_review,features,opened_on,added_at,venue_note,lines_cleaned_on,accreditations,venue_updated_at,claimed"
+  "id,name,address,neighbourhood,city,country,atmosphere,lat,lng,rating_count,verified_share,pour,taste_temperature,consistency,atmosphere_service,value,median_price_pence,excellence_index,website,brand,logo_url,image_url,pint_score,pub_score,price_updated_at,under_review,features,opened_on,added_at,venue_note,lines_cleaned_on,accreditations,venue_updated_at,claimed,phone,booking_url,reservation"
 
 function toPub(r: DirectoryRow, origin?: { lat: number; lng: number }): Pub {
   const ten = (v: number | null) => (v == null ? 0 : Math.round(Number(v) * 10))
@@ -94,6 +97,9 @@ function toPub(r: DirectoryRow, origin?: { lat: number; lng: number }): Pub {
     accreditations: r.accreditations ?? [],
     venueUpdatedAt: r.venue_updated_at,
     claimed: !!r.claimed,
+    phone: r.phone ?? null,
+    bookingUrl: r.booking_url ?? null,
+    reservation: r.reservation ?? null,
   }
 }
 
@@ -137,7 +143,20 @@ export function usePubs(key: LocationKey, origin: { lat: number; lng: number }) 
 export async function loadPub(id: string): Promise<Pub | null> {
   const { data, error } = await supabase.from("pub_directory").select(COLS).eq("id", id).maybeSingle()
   if (error) throw error
-  return data ? toPub(data as unknown as DirectoryRow) : null
+  if (data) return toPub(data as unknown as DirectoryRow)
+  // Closed pubs aren't listed, but old links to them say what happened.
+  const { data: closed } = await supabase
+    .from("closed_pubs")
+    .select("id,name,address,neighbourhood,city,country,lat,lng")
+    .eq("id", id)
+    .maybeSingle()
+  if (!closed) return null
+  const none = { pour: 0, taste: 0, consistency: 0, atmosphere: 0, value: 0 }
+  return {
+    slug: closed.id, name: closed.name, area: closed.neighbourhood ?? closed.city, city: closed.city, country: closed.country,
+    address: closed.address, lat: closed.lat, lng: closed.lng, price: null, ratingsLastYear: 0, totalPints: 0, verifiedShare: 0,
+    components: none, index: null, trend: 0, closed: true,
+  }
 }
 
 /** The pub's place in its city's table (1 = best), or 0 if it isn't ranked yet. */
@@ -530,6 +549,18 @@ export type VenueUpdate = {
 export async function venueDetails(pubId: string): Promise<VenueUpdate | null> {
   const { data } = await supabase.from("pubs").select("opening_hours,venue_note,owner_features,lines_cleaned_on,accreditations").eq("id", pubId).maybeSingle()
   return data as VenueUpdate | null
+}
+
+/** The pub's "Book a table" link, and whether the pub set it or it was found on its website. */
+export async function bookingLink(pubId: string): Promise<{ url: string | null; byPub: boolean }> {
+  const { data } = await supabase.from("pubs").select("booking_url,booking_url_source").eq("id", pubId).maybeSingle()
+  return { url: data?.booking_url ?? null, byPub: data?.booking_url_source === "owner" }
+}
+
+/** Set the pub's own booking link; empty goes back to the one found on its website each week. */
+export async function setBookingLink(pubId: string, url: string | null) {
+  const { error } = await supabase.rpc("set_pub_booking_url", { p_pub: pubId, p_url: url })
+  if (error) throw new Error(error.code === "22023" ? "Use a full web address, starting with https://" : error.message)
 }
 
 export async function updateVenue(pubId: string, v: VenueUpdate) {

@@ -60,6 +60,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       { locationWhenInUsePermission: LOCATION_WHY },
     ],
     ['expo-image-picker', { photosPermission: 'Add a photo of your pint to your rating.', cameraPermission: 'Take a photo of your pint.' }],
+    'expo-web-browser',
+    'expo-sharing',
+    // The weekly digest. Only sent to people who switch it on from the Me tab.
+    ['expo-notifications', { color: '#17110D', defaultChannel: 'digest' }],
   ],
   experiments: { typedRoutes: false },
   extra: { appVariant: variant, ...(v.easProjectId ? { eas: { projectId: v.easProjectId } } : {}) },

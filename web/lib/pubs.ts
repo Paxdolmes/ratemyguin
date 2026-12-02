@@ -47,6 +47,10 @@ export type Pub = {
   accreditations?: AccreditationKey[]
   venueUpdatedAt?: string | null
   claimed?: boolean
+  phone?: string | null
+  bookingUrl?: string | null // the pub's own "Book a table" page, or the one on its website
+  reservation?: string | null // takes bookings? yes, no, required or recommended (OpenStreetMap)
+  closed?: boolean // closed for good: old links still work, but it isn't listed
 }
 
 export const ACCREDITATIONS = {

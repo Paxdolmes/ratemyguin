@@ -1,5 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { BadgeCheck, Beer, Clock, Footprints, MapPin, TrainFront } from 'lucide-react-native';
+import * as WebBrowser from 'expo-web-browser';
+import { BadgeCheck, Beer, CalendarCheck, Clock, DoorClosed, Footprints, MapPin, Phone, TrainFront } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Alert, Image, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -80,6 +81,16 @@ export default function PubProfile() {
         ) : null}
       </View>
 
+      {p.closed ? (
+        <Card style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+          <DoorClosed size={22} color={c.inkMuted} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Body style={{ fontFamily: Fonts.bodySemi }}>This pub has closed</Body>
+            <Small>It&apos;s gone from the map, so it can&apos;t be rated. Pints you rated here stay in your Passport.</Small>
+          </View>
+        </Card>
+      ) : null}
+
       <View style={{ gap: 8 }}>
         <PubMiniMap pub={p} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6, alignItems: 'center' }}>
@@ -97,6 +108,30 @@ export default function PubProfile() {
             <Footprints size={16} color={c.brand} />
             <Text style={{ fontFamily: Fonts.bodySemi, color: c.brand }}>Walking directions</Text>
           </Pressable>
+          {p.bookingUrl && !p.closed ? (
+            // Opens the pub's own booking page over the app, so people never leave it.
+            <Pressable
+              accessibilityRole="link"
+              hitSlop={6}
+              onPress={() => void WebBrowser.openBrowserAsync(p.bookingUrl!).catch(() => Linking.openURL(p.bookingUrl!))}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <CalendarCheck size={16} color={c.brand} />
+              <Text style={{ fontFamily: Fonts.bodySemi, color: c.brand }}>Book a table</Text>
+            </Pressable>
+          ) : null}
+          {p.phone && !p.closed ? (
+            <Pressable
+              accessibilityRole="link"
+              hitSlop={6}
+              onPress={() => void Linking.openURL(`tel:${p.phone!.replace(/[^\d+]/g, '')}`)}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Phone size={16} color={c.brand} />
+              <Text style={{ fontFamily: Fonts.bodySemi, color: c.brand }}>
+                {!p.bookingUrl && p.reservation && p.reservation !== 'no' ? 'Call to book' : 'Call'}
+              </Text>
+            </Pressable>
+          ) : null}
+          {p.reservation === 'no' && !p.closed ? <Small>No bookings, just walk in</Small> : null}
           {stations.map((st) => (
             <View key={st.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <TrainFront size={14} color={c.inkMuted} />
@@ -217,10 +252,15 @@ export default function PubProfile() {
           </Card>
         );
       })}
+      <Pressable accessibilityRole="link" onPress={() => void Linking.openURL('https://www.openstreetmap.org/copyright')} hitSlop={8}>
+        <Small style={{ textAlign: 'center' }}>Pub details © OpenStreetMap contributors</Small>
+      </Pressable>
     </ScrollView>
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 12) + 4, backgroundColor: c.bg, borderTopWidth: 1, borderColor: c.border }}>
-        <Button label="Rate a pint here" onPress={() => router.push(`/rate/${p.id}`)} />
-      </View>
+      {p.closed ? null : (
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 12) + 4, backgroundColor: c.bg, borderTopWidth: 1, borderColor: c.border }}>
+          <Button label="Rate a pint here" onPress={() => router.push(`/rate/${p.id}`)} />
+        </View>
+      )}
     </View>
   );
 }

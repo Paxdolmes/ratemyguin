@@ -15,6 +15,8 @@ import {
   pubInsights,
   replyToRating,
   searchPubs,
+  bookingLink,
+  setBookingLink,
   updateVenue,
   useSession,
   venueDetails,
@@ -309,8 +311,11 @@ function InsightsCard({ pubId }: { pubId: string }) {
 function VenueCard({ pubId }: { pubId: string }) {
   const [v, setV] = useState<VenueUpdate | null>(null)
   const [saved, setSaved] = useState(false)
+  const [booking, setBooking] = useState({ url: "", byPub: false, was: "" })
+  const [problem, setProblem] = useState<string | null>(null)
   useEffect(() => {
     venueDetails(pubId).then(setV)
+    bookingLink(pubId).then((b) => setBooking({ url: b.byPub ? (b.url ?? "") : "", byPub: b.byPub, was: b.byPub ? (b.url ?? "") : "" }))
   }, [pubId])
   if (!v) return <Card icon={ClipboardCheck} title="Venue and cellar care"><div className="h-32 animate-pulse rounded-xl bg-cream" /></Card>
   const toggle = <K extends "owner_features" | "accreditations">(k: K, x: VenueUpdate[K][number]) =>
@@ -321,7 +326,17 @@ function VenueCard({ pubId }: { pubId: string }) {
         className="flex flex-col gap-4"
         onSubmit={async (e) => {
           e.preventDefault()
-          await updateVenue(pubId, v)
+          setProblem(null)
+          try {
+            await updateVenue(pubId, v)
+            if (booking.url.trim() !== booking.was) {
+              await setBookingLink(pubId, booking.url.trim() || null)
+              setBooking({ ...booking, was: booking.url.trim() })
+            }
+          } catch (err) {
+            setProblem(err instanceof Error ? err.message : "Couldn't save. Please try again.")
+            return
+          }
           setSaved(true)
           setTimeout(() => setSaved(false), 2500)
         }}
@@ -366,6 +381,19 @@ function VenueCard({ pubId }: { pubId: string }) {
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
+          <span className="font-semibold">Booking link</span>
+          <input
+            type="url"
+            value={booking.url}
+            onChange={(e) => setBooking({ ...booking, url: e.target.value })}
+            placeholder="https://www.opentable.co.uk/r/your-pub"
+            className="h-11 rounded-xl border border-border bg-paper px-3"
+          />
+          <span className="text-xs text-muted-foreground">
+            Shown as &ldquo;Book a table&rdquo; on your page and in the app. Leave it empty and we use the booking link on your website, checked every week.
+          </span>
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
           <span className="font-semibold">A note for drinkers</span>
           <textarea
             value={v.venue_note ?? ""}
@@ -380,6 +408,7 @@ function VenueCard({ pubId }: { pubId: string }) {
             Save details
           </button>
           {saved && <span className="text-sm text-pub">Saved</span>}
+          {problem && <span className="text-sm text-destructive">{problem}</span>}
         </div>
         <p className="text-xs text-muted-foreground">These details are shown on your page. They never change your score.</p>
       </form>

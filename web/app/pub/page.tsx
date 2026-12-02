@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { Suspense, useEffect, useState } from "react"
-import { BadgeCheck, ChevronLeft, Footprints, MapPin, Plus, ShieldAlert, TrainFront } from "lucide-react"
+import { BadgeCheck, CalendarCheck, ChevronLeft, DoorClosed, Footprints, MapPin, Phone, Plus, ShieldAlert, TrainFront } from "lucide-react"
 import { AwardChip, BandChip } from "@/components/band-chip"
 import { PubMiniMap } from "@/components/pub/pub-mini-map"
 import { PubExtras } from "@/components/pub/pub-extras"
@@ -123,6 +123,14 @@ function PubPage() {
                   {pub.area !== pub.city ? `, ${pub.area}` : ""}
                 </span>
               </p>
+              {pub.closed && (
+                <p className="flex items-start gap-2 rounded-2xl border border-stout/15 bg-paper p-4 text-sm">
+                  <DoorClosed className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    <strong>This pub has closed.</strong> It&apos;s gone from the map, so it can&apos;t be rated. Pints rated here stay in people&apos;s Passports.
+                  </span>
+                </p>
+              )}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
                 <a
                   href={`https://www.google.com/maps/dir/?api=1&destination=${pub.lat},${pub.lng}&travelmode=walking`}
@@ -133,7 +141,20 @@ function PubPage() {
                   <Footprints className="size-4" aria-hidden="true" />
                   Walking directions
                 </a>
-                <SaveToList pubId={pub.slug} />
+                {pub.bookingUrl && !pub.closed && (
+                  <a href={pub.bookingUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-semibold text-pub hover:underline">
+                    <CalendarCheck className="size-4" aria-hidden="true" />
+                    Book a table
+                  </a>
+                )}
+                {pub.phone && !pub.closed && (
+                  <a href={`tel:${pub.phone.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-1.5 font-semibold text-pub hover:underline">
+                    <Phone className="size-4" aria-hidden="true" />
+                    {!pub.bookingUrl && pub.reservation && pub.reservation !== "no" ? "Call to book" : pub.phone}
+                  </a>
+                )}
+                {pub.reservation === "no" && !pub.closed && <span className="text-muted-foreground">No bookings, just walk in</span>}
+                {!pub.closed && <SaveToList pubId={pub.slug} />}
                 {stations.map((st) => (
                   <span key={st.name} className="inline-flex items-center gap-1.5 text-muted-foreground">
                     <TrainFront className="size-4" aria-hidden="true" />
@@ -229,14 +250,16 @@ function PubPage() {
                   : `${MIN_RATINGS - pub.ratingsLastYear} more pints and it's on the table.`}
               </p>
             )}
-            <Link
-              href={`/rate/?pub=${pub.slug}`}
-              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-pub-light font-semibold text-stout transition-colors hover:bg-cream"
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              Rate a pint here
-            </Link>
-            {!pub.claimed && (
+            {!pub.closed && (
+              <Link
+                href={`/rate/?pub=${pub.slug}`}
+                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-pub-light font-semibold text-stout transition-colors hover:bg-cream"
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                Rate a pint here
+              </Link>
+            )}
+            {!pub.claimed && !pub.closed && (
               <Link href={`/owners/?claim=${pub.slug}`} className="text-xs text-cream/60 hover:text-cream hover:underline">
                 Run this pub? Claim it for free
               </Link>

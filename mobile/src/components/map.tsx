@@ -47,6 +47,13 @@ export function PubMap({ pubs, here, height = 360, onPick }: Props) {
           </Marker>
         ))}
       </MapView>
+      {/* The pubs come from OpenStreetMap, whose licence asks for this credit wherever they're shown. */}
+      <Text
+        accessibilityRole="link"
+        onPress={() => void Linking.openURL('https://www.openstreetmap.org/copyright')}
+        style={{ position: 'absolute', right: 6, bottom: 4, fontFamily: Fonts.body, fontSize: 10, color: c.inkMuted, backgroundColor: c.surface, opacity: 0.85, paddingHorizontal: 5, borderRadius: 4, overflow: 'hidden' }}>
+        Pubs © OpenStreetMap contributors
+      </Text>
     </View>
   );
 }
