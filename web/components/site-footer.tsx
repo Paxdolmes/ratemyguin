@@ -4,7 +4,7 @@ import { Seal } from "@/components/brand/seal"
 
 export function SiteFooter() {
   return (
-    <footer className="bg-stout text-cream">
+    <footer className="bg-stout text-cream print:hidden">
       <div className="mx-auto flex max-w-[1440px] flex-col gap-8 px-4 py-12 md:flex-row md:items-end md:justify-between md:px-8">
         <div className="flex max-w-md flex-col gap-3">
           <Logo tone="onDark" size="sm" />

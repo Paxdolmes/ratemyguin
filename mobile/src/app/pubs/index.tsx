@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
 import Svg, { Circle, Polyline } from 'react-native-svg';
@@ -133,7 +134,12 @@ function Dashboard({ pubId }: { pubId: string }) {
             You&apos;re on track for {AWARDS[s.award].name} ({AWARDS[s.award].range}).
           </Body>
           <Small>{AWARD_DISCLAIMER}</Small>
-          <Button kind="secondary" label="Download certificate" onPress={() => {}} style={{ alignSelf: 'stretch' }} />
+          <Button
+            kind="secondary"
+            label="Print your certificate"
+            onPress={() => void WebBrowser.openBrowserAsync(`https://ratemyguin.com/owners/certificate/?pub=${p.id}`)}
+            style={{ alignSelf: 'stretch' }}
+          />
         </Card>
       ) : null}
 

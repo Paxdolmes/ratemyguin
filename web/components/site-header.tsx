@@ -26,7 +26,7 @@ export function SiteHeader() {
     href === "/" ? pathname === "/" || pathname.startsWith("/pub") : pathname.startsWith(href)
 
   return (
-    <header className="sticky top-0 z-[1100] border-b border-cream/10 bg-stout text-cream">
+    <header className="sticky top-0 z-[1100] border-b border-cream/10 bg-stout text-cream print:hidden">
       <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-6 px-4 md:px-8">
         <Link href="/" aria-label="ratemyGuin home" className="shrink-0" onClick={() => setOpen(false)}>
           <Logo tone="onDark" size="sm" tagline={false} />

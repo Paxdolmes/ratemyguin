@@ -622,6 +622,11 @@ function AwardKitCard({ pub }: { pub: Pub }) {
             >
               Download badge
             </button>
+            {pub.ratingsLastYear >= 10 && (
+              <a href={`/owners/certificate/?pub=${pub.slug}`} className="font-semibold text-pub hover:underline">
+                Print your certificate
+              </a>
+            )}
           </div>
         </div>
       ) : (
