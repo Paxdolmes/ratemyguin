@@ -22,6 +22,10 @@ on:
         description: Don't build, just show the latest builds and their status
         type: boolean
         default: false
+      new_signing:
+        description: "iPhone: re-make the Apple signing profile (after adding a feature such as push notifications)"
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -105,6 +109,8 @@ jobs:
           echo "EXPO_ASC_API_KEY_PATH=$RUNNER_TEMP/asc.p8" >> "$GITHUB_ENV"
       - name: Build
         if: ${{ !inputs.only_check }}
+        env:
+          NEW_SIGNING: ${{ inputs.new_signing }}
         run: |
           if [ "$PLATFORM" = ios ]; then profile=production; else profile=preview; fi
           [ "$APP_VARIANT" = pubs ] && profile="$profile-pubs"
@@ -115,14 +121,19 @@ jobs:
               '.submit = {($ENV.profile): {ios: {ascAppId: $id, ascApiKeyPath: $key, ascApiKeyId: $kid, ascApiKeyIssuerId: $iss}}}' eas.json > eas.tmp && mv eas.tmp eas.json
             submit="--auto-submit"
           fi
-          if npx --yes eas-cli@latest build --platform "$PLATFORM" --profile "$profile" --non-interactive --no-wait $submit 2>&1 | tee build.log; then
-            grep -q "build command failed" build.log || exit 0
+          if [ "$NEW_SIGNING" != true ] || [ "$PLATFORM" != ios ]; then
+            if npx --yes eas-cli@latest build --platform "$PLATFORM" --profile "$profile" --non-interactive --no-wait $submit 2>&1 | tee build.log; then
+              grep -q "build command failed" build.log || exit 0
+            fi
+            grep -q "Credentials are not set up" build.log || exit 1
           fi
-          grep -q "Credentials are not set up" build.log || exit 1
-          # First iPhone build: Expo only makes the Apple signing certificate and profile
-          # interactively, so answer its prompts with the default (yes) through a fake terminal.
-          # It uses the App Store Connect API key, then keeps the credentials for later builds.
-          echo "Setting up Apple signing for the first time"
+          # Expo only makes or mends the Apple signing certificate and profile interactively: on
+          # the first iPhone build, and when new_signing is ticked because the app gained a
+          # feature its profile doesn't allow (push notifications, in December 2026). So answer
+          # its prompts with the default (yes) through a fake terminal. It signs in to Apple with
+          # the App Store Connect API key, turns the app's features on there, and keeps the
+          # credentials for later builds.
+          echo "Setting up Apple signing"
           export EAS_BUILD_NO_EXPO_GO_WARNING=true
           timeout 900 env -u CI -u GITHUB_ACTIONS -u CONTINUOUS_INTEGRATION -u BUILD_NUMBER -u RUN_ID script -qefc "npx --yes eas-cli@latest build --platform $PLATFORM --profile $profile --no-wait $submit" /dev/null < <(while sleep 3; do printf '\r'; done) | tee setup.log
           grep -qiE "build details|builds/|Build queued" setup.log
