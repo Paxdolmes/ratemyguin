@@ -60,8 +60,10 @@ export const SCHEMA = {
 export const londonDate = (d = new Date()) =>
   new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' }).format(d);
 
-/** How hard Claude thinks before answering. Lower costs less; the check says whether it's as good. */
-export const DEFAULT_EFFORT = 'medium';
+/** How hard Claude thinks before answering. Lower costs less; the check says whether it's as good.
+ *  On 3 December 2026 Haiku 5.5 found 37 of the 39 hand-checked offers at low effort, and 36 at
+ *  medium for about half as much again, so the weekly run uses low. */
+export const DEFAULT_EFFORT = 'low';
 
 /** The Messages API request for one pub's pages. */
 export function request(model, pub, today, effort = DEFAULT_EFFORT) {
