@@ -3,10 +3,11 @@
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { Suspense, useEffect, useState } from "react"
-import { BadgeCheck, CalendarCheck, ChevronLeft, DoorClosed, Footprints, MapPin, Phone, Plus, ShieldAlert, TrainFront } from "lucide-react"
+import { BadgeCheck, CalendarCheck, ChevronLeft, DoorClosed, Footprints, MapPin, Phone, Plus, ShieldAlert, TrainFront, Users } from "lucide-react"
 import { AwardChip, BandChip } from "@/components/band-chip"
 import { PubMiniMap } from "@/components/pub/pub-mini-map"
 import { PubExtras } from "@/components/pub/pub-extras"
+import { OpeningHours } from "@/components/pub/opening-hours"
 import { BreakdownBars } from "@/components/pub/breakdown-bars"
 import { PubBadge } from "@/components/pub/pub-badge"
 import { RatingCard } from "@/components/pub/rating-card"
@@ -15,6 +16,7 @@ import { SaveToList } from "@/components/pub/save-to-list"
 import { Sparkline } from "@/components/pub/sparkline"
 import { Trend } from "@/components/trend"
 import { cityMedianPrice, cityPosition, loadPub, loadRatings, nearestStations, type Station } from "@/lib/live"
+import { busyReport } from "@/lib/vibes"
 import { MIN_RATINGS, bandFor, currencyFor, excellenceIndex, formatPrice, isRated, monthlyTrend, timeAgo, TAGS, FEATURES, ACCREDITATIONS, isNewOpening, type PintRating, type Pub, type TagKey } from "@/lib/pubs"
 
 export default function PubPageRoute() {
@@ -81,6 +83,9 @@ function PubPage() {
 
   const score = excellenceIndex(pub)
   const rated = isRated(pub)
+  const crowd = pub.closed ? null : busyReport(pub.busyNow, pub.busyAt)
+  // "Live sport" already says it, so no Sports chip beside it.
+  const vibes = (pub.vibes ?? []).filter((v) => !(v === "Sports" && pub.features?.includes("sport")))
   const band = bandFor(score)
   const diff = pub.price != null && median != null ? pub.price - median : null
   const cur = currencyFor(pub.city)
@@ -123,6 +128,13 @@ function PubPage() {
                   {pub.area !== pub.city ? `, ${pub.area}` : ""}
                 </span>
               </p>
+              {pub.hours && !pub.closed && <OpeningHours hours={pub.hours} />}
+              {crowd && (
+                <p className="flex items-center gap-1.5 text-sm font-semibold text-pub">
+                  <Users className="size-4 shrink-0" aria-hidden="true" />
+                  {crowd}
+                </p>
+              )}
               {pub.closed && (
                 <p className="flex items-start gap-2 rounded-2xl border border-stout/15 bg-paper p-4 text-sm">
                   <DoorClosed className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -163,9 +175,14 @@ function PubPage() {
                   </span>
                 ))}
               </div>
-              {((pub.features?.length ?? 0) > 0 || isNewOpening(pub)) && (
-                <ul className="flex flex-wrap gap-1.5" aria-label="Features">
+              {(vibes.length > 0 || (pub.features?.length ?? 0) > 0 || isNewOpening(pub)) && (
+                <ul className="flex flex-wrap gap-1.5" aria-label="What it's like">
                   {isNewOpening(pub) && <li className="rounded-full bg-pub px-2.5 py-0.5 text-xs font-semibold text-paper">New opening</li>}
+                  {vibes.map((v) => (
+                    <li key={v} className="rounded-full bg-stout px-2.5 py-0.5 text-xs font-semibold text-cream">
+                      {v}
+                    </li>
+                  ))}
                   {pub.features?.map((f) => (
                     <li key={f} className="rounded-full border border-stout/15 bg-paper px-2.5 py-0.5 text-xs font-medium">
                       {FEATURES[f]}

@@ -11,7 +11,7 @@ on:
       area:
         description: Area to load
         type: choice
-        options: [london, dublin, manchester, all]
+        options: [london, dublin, all]
         default: london
 
 jobs:

@@ -2,30 +2,29 @@
 // OpenStreetMap, for "nearest station" on each pub. Usage as osm-pubs.mjs.
 // Data © OpenStreetMap contributors, ODbL.
 
-const { SUPABASE_ACCESS_TOKEN: token, PROJECT_REF: ref } = process.env;
-if (!token || !ref) throw new Error('Set SUPABASE_ACCESS_TOKEN and PROJECT_REF');
+import { query } from './lib/db.mjs';
+import { overpass } from './lib/overpass.mjs';
+import { report } from './lib/report.mjs';
 
 const [s, w, n, e] = [51.28, -0.51, 51.70, 0.33];
-const query = `[out:json][timeout:180];(
+const overpassQuery = `[out:json][timeout:180];(
   nwr["railway"="station"](${s},${w},${n},${e});
   nwr["railway"="halt"](${s},${w},${n},${e});
   node["railway"="tram_stop"]["network"~"Tramlink"](${s},${w},${n},${e});
 );out center tags;`;
-const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
-let res, last;
-for (let attempt = 0; attempt < 6 && !res; attempt++) {
-  const url = SERVERS[attempt % SERVERS.length];
-  try {
-    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'ratemyguin-seed/1.0' }, body: new URLSearchParams({ data: query }) });
-    if (r.ok) res = r;
-    else last = `${url} ${r.status}`;
-  } catch (err) {
-    last = `${url}: ${err.message}`;
-  }
-  if (!res) await new Promise((ok) => setTimeout(ok, 5000 * 2 ** attempt));
+
+report('### London stations');
+let elements;
+try {
+  ({ elements } = await overpass(overpassQuery, { attempts: 4 }));
+} catch (err) {
+  // Stations hardly change, so a busy week keeps last week's. Only having none is a problem.
+  const [{ n: have }] = await query('select count(*)::int as n from public.stations');
+  report(`- Not updated. ${err.message.split('\n')[0]}`);
+  if (have === 0) throw err;
+  console.log(`::warning::London's stations weren't updated this week, so the ${have} already loaded stay. Next Monday tries again.`);
+  process.exit(0);
 }
-if (!res) throw new Error(`Overpass failed: ${last}`);
-const { elements } = await res.json();
 
 const kindOf = (t) => {
   const net = `${t.network ?? ''};${t.operator ?? ''};${t.line ?? ''}`;
@@ -53,13 +52,7 @@ for (const el of [...elements].sort((a, b) => (a.type === 'node' ? 0 : 1) - (b.t
 console.log(`${rows.length} stations found`);
 
 for (let i = 0; i < rows.length; i += 500) {
-  const sql = `insert into public.stations (name, kind, location, osm_id) values ${rows.slice(i, i + 500).join(',\n')}
-on conflict (osm_id) do update set name = excluded.name, kind = excluded.kind, location = excluded.location;`;
-  const r = await fetch(`https://api.supabase.com/v1/projects/${ref}/database/query`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ query: sql }),
-  });
-  if (!r.ok) throw new Error(`Supabase ${r.status}: ${await r.text()}`);
+  await query(`insert into public.stations (name, kind, location, osm_id) values ${rows.slice(i, i + 500).join(',\n')}
+on conflict (osm_id) do update set name = excluded.name, kind = excluded.kind, location = excluded.location;`);
 }
-console.log('Stations loaded');
+report(`- ${rows.length} stations loaded.`);

@@ -6,7 +6,6 @@ export const AREAS = {
   // south, west, north, east
   london: { bbox: [51.28, -0.51, 51.70, 0.33], city: 'London', country: 'United Kingdom' },
   dublin: { bbox: [53.22, -6.45, 53.43, -6.04], city: 'Dublin', country: 'Ireland' },
-  manchester: { bbox: [53.39, -2.35, 53.55, -2.12], city: 'Manchester', country: 'United Kingdom' },
 };
 
 /** Every pub (points, buildings and the odd multipolygon) in an area, with centres for shapes. */

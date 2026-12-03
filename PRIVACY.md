@@ -15,7 +15,11 @@ The same policy is on the website: <https://ratemyguin.com/privacy/>.
   rating anonymously, and then your name isn't shown with it.
 - **A location check when you rate.** When you rate a pint, the app checks your phone's position, and how accurate it
   is, against the pub, so the rating counts as a verified visit. That position is stored with the rating to stop fake
-  reviews. It is **never shown to anyone else**, and the app does not track your location at any other time.
+  reviews. It is **never shown to anyone else**.
+- **Your position while the app is open**, to show the pubs and offers near you. The app asks our server for pubs
+  around it; that position is not stored and is never linked to your account. The app does not use your location when
+  it's closed. If you search for pubs near somewhere else, your phone's own maps service (Apple or Google) finds the
+  place you typed.
 - **Your lists, follows and blocks.**
 - **The weekly digest, if you switch it on** in the app: your phone's push notification token and the city to send
   news about, never your location. Switch it off, or sign out, and the token is deleted.

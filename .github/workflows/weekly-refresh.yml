@@ -1,13 +1,15 @@
 name: Weekly refresh
 
 # Every Monday morning, with nobody needed:
-#  1. Pubs: reloads London, Dublin and Manchester from OpenStreetMap. New pubs appear, renamed
+#  1. Pubs: reloads London and Dublin from OpenStreetMap. New pubs appear, renamed
 #     ones update, and pubs gone from the map for two weeks are marked closed (never deleted).
 #  2. Offers: renews offers still shown on pubs' websites; the rest lapse.
 #  3. Pub websites: looks for offers and "Book a table" links (respecting robots.txt).
 #  4. New offers: Claude reads the pages that changed (only with an ANTHROPIC_API_KEY secret;
 #     the OFFERS_MODEL variable picks the model, the cheapest by default).
-#  5. Sends the weekly push digest to phones that switched it on.
+#  5. Cosy, Lively, Sports and Traditional: Claude reads what pubs' websites say they're like
+#     (only descriptions that changed), quoting the words that show each one.
+#  6. Sends the weekly push digest to phones that switched it on.
 # Free on GitHub Actions for a public repository. GitHub only runs schedules from main.
 # Needs the SUPABASE_ACCESS_TOKEN secret. Run it by hand from the Actions tab at any time,
 # or tick "check" to see how well Claude reads offers before trusting it every week.
@@ -92,22 +94,31 @@ jobs:
       - name: Visit pub websites for offers and booking links
         if: ${{ !cancelled() }}
         run: |
-          git fetch --depth 1 origin scrape-data 2>/dev/null \
-            && git show FETCH_HEAD:offer-pages-read.jsonl > "$RUNNER_TEMP/offer-pages-read.jsonl" 2>/dev/null \
-            || echo "No earlier read, so every pub's pages count as new."
+          if git fetch --depth 1 origin scrape-data 2>/dev/null; then
+            git show FETCH_HEAD:offer-pages-read.jsonl > "$RUNNER_TEMP/offer-pages-read.jsonl" 2>/dev/null || true
+            git show FETCH_HEAD:vibe-pages-read.jsonl > "$RUNNER_TEMP/vibe-pages-read.jsonl" 2>/dev/null || true
+          else
+            echo "No earlier read, so every pub's pages count as new."
+          fi
           node supabase/seed/scrape-offers.mjs "$RUNNER_TEMP/offer-pages.jsonl"
       - name: Read new offers with Claude
         if: ${{ !cancelled() }}
         run: |
           if [ ! -s "$RUNNER_TEMP/offer-pages.jsonl" ]; then echo "No website text this week."; exit 0; fi
           node supabase/seed/read-offers.mjs "$RUNNER_TEMP/offer-pages.jsonl" "$RUNNER_TEMP/offer-pages-read.jsonl"
+      - name: Sort pubs into Cosy, Lively, Sports and Traditional with Claude
+        if: ${{ !cancelled() }}
+        run: |
+          if [ ! -s "$RUNNER_TEMP/offer-pages.jsonl" ]; then echo "No website text this week."; exit 0; fi
+          node supabase/seed/read-vibes.mjs "$RUNNER_TEMP/offer-pages.jsonl" "$RUNNER_TEMP/vibe-pages-read.jsonl"
       - name: Keep the website text on the scrape-data branch
         if: ${{ !cancelled() }}
         run: |
           if [ ! -s "$RUNNER_TEMP/offer-pages.jsonl" ]; then echo "No website text this week."; exit 0; fi
           mkdir "$RUNNER_TEMP/data" && cd "$RUNNER_TEMP/data" && git init -q -b scrape-data
           cp "$RUNNER_TEMP/offer-pages.jsonl" .
-          if [ -f "$RUNNER_TEMP/offer-pages-read.jsonl" ]; then cp "$RUNNER_TEMP/offer-pages-read.jsonl" .; fi
+          if [ -s "$RUNNER_TEMP/offer-pages-read.jsonl" ]; then cp "$RUNNER_TEMP/offer-pages-read.jsonl" .; fi
+          if [ -s "$RUNNER_TEMP/vibe-pages-read.jsonl" ]; then cp "$RUNNER_TEMP/vibe-pages-read.jsonl" .; fi
           git add . && git -c user.name=ratemyguin-bot -c user.email=bot@ratemyguin.com commit -qm "Pub websites $(date -u +%F)"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" scrape-data
       - name: Weekly push digest

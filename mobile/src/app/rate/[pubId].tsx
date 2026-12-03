@@ -12,6 +12,7 @@ import { Fonts, usePalette } from '@/constants/theme';
 import { SUB_SCORE_LABELS, SUB_SCORES, validateRating, type SubScore } from '@/domain/scores';
 import { FEATURES, TAGS, type FeatureKey, type TagKey } from '@/domain/tags';
 import { verifyVisit, type Fix } from '@/domain/trust';
+import { BUSY, VIBES, type Busy, type Vibe } from '@/domain/vibes';
 import { useAccountGate } from '@/lib/auth';
 import { useStore } from '@/lib/store';
 
@@ -32,6 +33,8 @@ export default function RatePint() {
   const [anonymous, setAnonymous] = useState(false);
   const [tags, setTags] = useState<TagKey[]>([]);
   const [features, setFeatures] = useState<FeatureKey[]>([]);
+  const [vibe, setVibe] = useState<Vibe | null>(null);
+  const [howBusy, setHowBusy] = useState<Busy | null>(null);
   const flip = <T,>(xs: T[], x: T) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x]);
   const [fix, setFix] = useState<Fix | null>(null);
   const [locating, setLocating] = useState(true);
@@ -83,7 +86,19 @@ export default function RatePint() {
     const invalid = validateRating(draft);
     if (invalid) return setError(invalid);
     setBusy(true);
-    const res = await addRating({ pubId: p.id, ...draft, note: note.trim(), photoUri: photo, anonymous, fix, tags, features });
+    const res = await addRating({
+      pubId: p.id,
+      ...draft,
+      note: note.trim(),
+      photoUri: photo,
+      anonymous,
+      fix,
+      tags,
+      features,
+      vibe,
+      // Only counts from someone at the pub, so it's only asked then.
+      busy: visit.verified ? howBusy : null,
+    });
     setBusy(false);
     if (!res.ok) return setError(res.reason);
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -142,6 +157,30 @@ export default function RatePint() {
           ))}
         </View>
         <Small>All optional. Tags explain your score; features help others filter and never change it.</Small>
+      </Card>
+
+      <Card style={{ gap: 12 }}>
+        <Body style={{ fontFamily: Fonts.bodySemi }}>What&apos;s the pub like?</Body>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {VIBES.map((v) => (
+            <Chip toggle key={v} label={v} active={vibe === v} onPress={() => setVibe(vibe === v ? null : v)} />
+          ))}
+        </View>
+        {visit.verified ? (
+          <>
+            <Body style={{ fontFamily: Fonts.bodySemi, marginTop: 6 }}>How busy is it right now?</Body>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {(Object.keys(BUSY) as Busy[]).map((b) => (
+                <Chip toggle key={b} label={BUSY[b]} active={howBusy === b} onPress={() => setHowBusy(howBusy === b ? null : b)} />
+              ))}
+            </View>
+          </>
+        ) : null}
+        <Small>
+          {visit.verified
+            ? "Optional. Helps people find the pub they're after. How busy it is shows on the pub's page for the next two hours."
+            : "Optional. Helps people find the pub they're after."}
+        </Small>
       </Card>
 
       <Card style={{ gap: 12 }}>

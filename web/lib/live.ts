@@ -6,6 +6,7 @@
 import { createClient, type Session } from "@supabase/supabase-js"
 import { useEffect, useState } from "react"
 import { LOCATIONS, PLACES, distanceKm, type LocationKey, type PintRating, type Pub, type TagKey, type FeatureKey, type AccreditationKey } from "./pubs"
+import { isBusy, isVibe, type Busy, type Vibe } from "./vibes"
 
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://yhttayboxljswczexspg.supabase.co"
 const KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "sb_publishable_8aeFY-i4xdQPbQ7kA_BRjA_WfoJR18a"
@@ -32,6 +33,7 @@ type DirectoryRow = {
   median_price_pence: number | null
   excellence_index: number | null
   website: string | null
+  opening_hours?: string | null
   brand: string | null
   logo_url: string | null
   image_url: string | null
@@ -50,10 +52,13 @@ type DirectoryRow = {
   phone?: string | null
   booking_url?: string | null
   reservation?: string | null
+  vibes?: string[] | null
+  busy_now?: string | null
+  busy_at?: string | null
 }
 
 const COLS =
-  "id,name,address,neighbourhood,city,country,atmosphere,lat,lng,rating_count,verified_share,pour,taste_temperature,consistency,atmosphere_service,value,median_price_pence,excellence_index,website,brand,logo_url,image_url,pint_score,pub_score,price_updated_at,under_review,features,opened_on,added_at,venue_note,lines_cleaned_on,accreditations,venue_updated_at,claimed,phone,booking_url,reservation"
+  "id,name,address,neighbourhood,city,country,atmosphere,lat,lng,rating_count,verified_share,pour,taste_temperature,consistency,atmosphere_service,value,median_price_pence,excellence_index,website,opening_hours,brand,logo_url,image_url,pint_score,pub_score,price_updated_at,under_review,features,opened_on,added_at,venue_note,lines_cleaned_on,accreditations,venue_updated_at,claimed,phone,booking_url,reservation"
 
 function toPub(r: DirectoryRow, origin?: { lat: number; lng: number }): Pub {
   const ten = (v: number | null) => (v == null ? 0 : Math.round(Number(v) * 10))
@@ -82,6 +87,7 @@ function toPub(r: DirectoryRow, origin?: { lat: number; lng: number }): Pub {
     logoUrl: r.logo_url,
     imageUrl: r.image_url,
     website: r.website,
+    hours: r.opening_hours?.trim() || null,
     brand: r.brand,
     atmosphereTag: r.atmosphere,
     distanceKm: origin ? distanceKm(origin, r) : undefined,
@@ -100,6 +106,10 @@ function toPub(r: DirectoryRow, origin?: { lat: number; lng: number }): Pub {
     phone: r.phone ?? null,
     bookingUrl: r.booking_url ?? null,
     reservation: r.reservation ?? null,
+    // Until the database has vibes, the pub's own atmosphere is the one we know.
+    vibes: (r.vibes ?? (r.atmosphere ? [r.atmosphere] : [])).filter(isVibe),
+    busyNow: isBusy(r.busy_now) ? r.busy_now : null,
+    busyAt: r.busy_at ?? null,
   }
 }
 
@@ -141,7 +151,8 @@ export function usePubs(key: LocationKey, origin: { lat: number; lng: number }) 
 }
 
 export async function loadPub(id: string): Promise<Pub | null> {
-  const { data, error } = await supabase.from("pub_directory").select(COLS).eq("id", id).maybeSingle()
+  // Every column, so ones added later (like vibes and busy) show as soon as the database has them.
+  const { data, error } = await supabase.from("pub_directory").select("*").eq("id", id).maybeSingle()
   if (error) throw error
   if (data) return toPub(data as unknown as DirectoryRow)
   // Closed pubs aren't listed, but old links to them say what happened.
@@ -273,6 +284,8 @@ export type NewRating = {
   fix?: { lat: number; lng: number; accuracy: number } | null
   tags?: TagKey[]
   features?: FeatureKey[]
+  vibe?: Vibe | null
+  busy?: Busy | null
   visitedOn?: string
   photo?: File | null
 }
@@ -304,6 +317,8 @@ export async function submitRating(userId: string, r: NewRating) {
     photo_path: photoPath,
     tags: r.tags ?? [],
     features: r.features ?? [],
+    vibe: r.vibe ?? null,
+    busy: r.busy ?? null,
     visited_on: r.visitedOn ?? null,
     pub_id: r.pubId,
     user_id: userId,

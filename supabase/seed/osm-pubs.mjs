@@ -2,49 +2,18 @@
 // staging table, then private.finish_osm_import() applies the whole city in one go: new pubs
 // are added, renamed ones updated, redrawn ones keep their ratings and pubs missing for two
 // weeks are marked closed (see the weekly_refresh migration). Safe to run again.
-// Usage: SUPABASE_ACCESS_TOKEN=… PROJECT_REF=… node osm-pubs.mjs london [dublin manchester] | all
+// Usage: SUPABASE_ACCESS_TOKEN=… PROJECT_REF=… node osm-pubs.mjs london [dublin] | all
 // Data © OpenStreetMap contributors, ODbL.
 import { randomUUID } from 'node:crypto';
 
 import { lit, query } from './lib/db.mjs';
-import { AREAS, checkComplete, overpassQuery, pubRows, stagingSql } from './lib/osm.mjs';
+import { AREAS, overpassQuery, pubRows, stagingSql } from './lib/osm.mjs';
+import { overpass } from './lib/overpass.mjs';
 import { report } from './lib/report.mjs';
 
 const args = process.argv.slice(2);
 const keys = args.length === 0 ? ['london'] : args.includes('all') ? Object.keys(AREAS) : args;
 for (const k of keys) if (!AREAS[k]) throw new Error(`Unknown area ${k}. Use ${Object.keys(AREAS).join(', ')} or all.`);
-
-// The public Overpass servers are often busy, so try a few with backoff.
-const SERVERS = [
-  'https://overpass-api.de/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter',
-  'https://overpass.private.coffee/api/interpreter',
-];
-async function overpass(q) {
-  let last;
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const url = SERVERS[attempt % SERVERS.length];
-    try {
-      const r = await fetch(url, {
-        method: 'POST',
-        headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'ratemyGuin-weekly/1.0 (+https://ratemyguin.com)' },
-        body: new URLSearchParams({ data: q }),
-      });
-      if (r.ok) {
-        const json = await r.json();
-        checkComplete(json);
-        return json;
-      }
-      last = `${url} ${r.status}: ${(await r.text()).slice(0, 200)}`;
-    } catch (err) {
-      last = `${url}: ${err.message}`;
-    }
-    const wait = 5000 * 2 ** attempt;
-    console.log(`Overpass busy (${last.split('\n')[0]}), retrying in ${wait / 1000}s`);
-    await new Promise((ok) => setTimeout(ok, wait));
-  }
-  throw new Error(`Overpass failed: ${last}`);
-}
 
 async function load(key) {
   const area = AREAS[key];
@@ -65,14 +34,32 @@ async function load(key) {
 }
 
 report('### Pubs from OpenStreetMap');
-let failed = 0;
+const failed = [];
 for (const [i, key] of keys.entries()) {
   if (i > 0) await new Promise((ok) => setTimeout(ok, 10_000)); // be gentle with the public Overpass servers
   try {
     await load(key);
   } catch (err) {
-    failed++;
-    report(`- **${AREAS[key].city}**: not updated. ${err.message.split('\n')[0]}`);
+    const why = err.message.split('\n')[0];
+    failed.push({ key, why });
+    report(`- **${AREAS[key].city}**: not updated. ${why}`);
   }
 }
-if (failed) process.exit(1);
+// A city that couldn't be updated this week (usually because the map servers were busy) keeps
+// its pubs as they were, and next Monday tries again, so that's a warning. Three weeks without an
+// update is a real problem.
+let stale = 0;
+for (const { key, why } of failed) {
+  const { city } = AREAS[key];
+  const [{ days }] = await query(
+    `select floor(extract(epoch from now() - max(osm_seen_at)) / 86400)::int as days from public.pubs where city = ${lit(city)}`,
+  );
+  if (days == null || days >= 20) {
+    stale++;
+    console.log(`::error::${city}'s pubs haven't been updated from OpenStreetMap ${days == null ? 'yet' : `for ${days} days`}. ${why}`);
+  } else {
+    console.log(`::warning::${city}'s pubs weren't updated this week, so they stay as they were ` +
+      `(last updated ${days === 0 ? 'today' : `${days} day${days === 1 ? '' : 's'} ago`}). Next Monday tries again. ${why}`);
+  }
+}
+if (stale) process.exit(1);

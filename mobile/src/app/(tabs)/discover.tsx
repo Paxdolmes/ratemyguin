@@ -6,13 +6,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Lockup } from '@/components/brand';
 import { PubMap } from '@/components/map';
+import { PlacePicker } from '@/components/place-picker';
 import { AwardChip, Body, Button, Chip, EmptyState, H1, H2, IndexScore, Initials, LinkRow, SearchField, Segmented, Small, tick } from '@/components/ui';
 import { Fonts, Radius, usePalette } from '@/constants/theme';
+import { VIBES } from '@/domain/vibes';
 import { formatDistance, formatPrice, useStore, type PubWithScore } from '@/lib/store';
 
 type Sort = 'near' | 'best' | 'cheapest';
-const ATMOS = ['Any', 'Traditional', 'Cosy', 'Lively', 'Sports'] as const;
-const SCOPES = ['Near me', 'London', 'United Kingdom'] as const;
+const ATMOS = ['Any', ...VIBES] as const;
+const SCOPES = ['Near me', 'London', 'Dublin'] as const;
 const SORTS = [
   { value: 'best', label: 'Best rated' },
   { value: 'near', label: 'Nearest' },
@@ -26,7 +28,7 @@ const nearest = (a: PubWithScore, b: PubWithScore) => (a.distanceM ?? Infinity) 
 export default function Discover() {
   const c = usePalette();
   const insets = useSafeAreaInsets();
-  const { pubs, here, loading, error, refresh, searchPubs } = useStore();
+  const { pubs, here, place, loading, error, refresh, searchPubs } = useStore();
   const [sort, setSort] = useState<Sort>('best');
   const [atmos, setAtmos] = useState<(typeof ATMOS)[number]>('Any');
   const [scope, setScope] = useState<(typeof SCOPES)[number]>('Near me');
@@ -57,9 +59,8 @@ export default function Discover() {
   const list = useMemo(() => {
     let l: PubWithScore[] = pubs;
     if (scope === 'Near me') l = l.filter((p) => (p.distanceM ?? Infinity) <= 5000);
-    else if (scope === 'London') l = l.filter((p) => p.city === 'London');
-    else l = l.filter((p) => p.country === 'United Kingdom');
-    if (atmos !== 'Any') l = l.filter((p) => p.atmosphere === atmos);
+    else l = l.filter((p) => p.city === scope);
+    if (atmos !== 'Any') l = l.filter((p) => p.vibes?.includes(atmos) || p.atmosphere === atmos);
     if (topOnly) l = l.filter((p) => (p.score.index ?? 0) >= TOP_SCORE);
     return [...l].sort((a, b) => {
       if (sort === 'near') return nearest(a, b);
@@ -83,11 +84,12 @@ export default function Discover() {
 
   const filters = (
     <View style={{ gap: 12 }}>
+      <PlacePicker />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {SCOPES.map((s) => (
           <Chip
             key={s}
-            label={s}
+            label={s === 'Near me' && place ? `Near ${place.label}` : s}
             active={scope === s}
             onPress={() => {
               setScope(s);

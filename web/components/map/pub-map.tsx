@@ -4,8 +4,8 @@ import "leaflet/dist/leaflet.css"
 import "react-leaflet-cluster/dist/assets/MarkerCluster.css"
 import L from "leaflet"
 import Link from "next/link"
-import { useEffect, useMemo, useRef } from "react"
-import { CircleMarker, MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { CircleMarker, MapContainer, Marker, Popup, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet"
 import MarkerClusterGroup from "react-leaflet-cluster"
 import { BAND_LABEL, bandFor, excellenceIndex, formatPrice, pubHref, type Pub } from "@/lib/pubs"
 
@@ -58,14 +58,15 @@ function UnratedLayer({ points, onSelect }: { points: [number, number, string?, 
     const renderer = L.canvas({ padding: 0.5 })
     const group = L.layerGroup()
     for (const [lat, lng, id, name] of points) {
+      // A pint seen from above: stout with a cream rim.
       const dot = L.circleMarker([lat, lng], {
         renderer,
-        radius: 3.5,
+        radius: 5.5,
         stroke: true,
-        color: "#FBF8F1",
-        weight: 1,
+        color: "#F6EEDC",
+        weight: 2,
         fillColor: "#17110D",
-        fillOpacity: 0.45,
+        fillOpacity: 0.9,
         interactive: Boolean(id),
       })
       if (id) {
@@ -79,6 +80,38 @@ function UnratedLayer({ points, onSelect }: { points: [number, number, string?, 
       group.remove()
     }
   }, [map, points, onSelect])
+
+  // Zoomed in to street level, the unrated pubs in view show their names.
+  useEffect(() => {
+    const names = L.layerGroup().addTo(map)
+    const draw = () => {
+      names.clearLayers()
+      if (map.getZoom() < NAME_ZOOM) return
+      const bounds = map.getBounds()
+      let shown = 0
+      for (const [lat, lng, id, name] of points) {
+        if (!id || !name || !bounds.contains([lat, lng])) continue
+        L.tooltip([lat, lng], { permanent: true, direction: "top", offset: [0, -6], className: "rmg-name" })
+          .setContent(name.replace(/&/g, "&amp;").replace(/</g, "&lt;"))
+          .addTo(names)
+        if (++shown >= 80) break
+      }
+    }
+    draw()
+    map.on("moveend zoomend", draw)
+    return () => {
+      map.off("moveend zoomend", draw)
+      names.remove()
+    }
+  }, [map, points])
+  return null
+}
+
+/** From this zoom (about street level) pubs show their names. */
+const NAME_ZOOM = 16
+
+function ZoomWatcher({ onZoom }: { onZoom: (z: number) => void }) {
+  useMapEvents({ zoomend: (e) => onZoom(e.target.getZoom()) })
   return null
 }
 
@@ -107,6 +140,7 @@ function SizeWatcher() {
 }
 
 export default function PubMap({ pubs, unrated, center, zoom, activeSlug, onSelect, userLocation, focus }: PubMapProps) {
+  const [mapZoom, setMapZoom] = useState(zoom)
   const rated = useMemo(
     () =>
       pubs
@@ -155,6 +189,11 @@ export default function PubMap({ pubs, unrated, center, zoom, activeSlug, onSele
             {...({ score } as object)}
             eventHandlers={{ click: () => onSelect?.(pub.slug) }}
           >
+            {mapZoom >= NAME_ZOOM && (
+              <Tooltip permanent direction="top" offset={[0, -30]} className="rmg-name">
+                {pub.name}
+              </Tooltip>
+            )}
             <Popup>
               <div className="flex min-w-44 flex-col gap-1">
                 <span className="font-display text-base font-bold leading-tight text-stout">{pub.name}</span>
@@ -174,6 +213,7 @@ export default function PubMap({ pubs, unrated, center, zoom, activeSlug, onSele
       </MarkerClusterGroup>
       {userLocation && <Marker position={[userLocation.lat, userLocation.lng]} icon={userIcon} title="You are here" />}
       <ViewController center={center} zoom={zoom} />
+      <ZoomWatcher onZoom={setMapZoom} />
       <SizeWatcher />
     </MapContainer>
   )

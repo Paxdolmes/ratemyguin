@@ -3,6 +3,7 @@ import { Footprints, Tag } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, View } from 'react-native';
 
+import { PlacePicker } from '@/components/place-picker';
 import { Body, Card, H1, Segmented, Small } from '@/components/ui';
 import { Fonts, usePalette } from '@/constants/theme';
 import { useStore } from '@/lib/store';
@@ -18,7 +19,7 @@ const RADII = [1000, 3000, 10000];
 
 export default function Offers() {
   const c = usePalette();
-  const { here } = useStore();
+  const { here, place } = useStore();
   const [radius, setRadius] = useState(3000);
   const [offers, setOffers] = useState<Offer[] | null>(isSupabaseConfigured ? null : []);
   useEffect(() => {
@@ -30,8 +31,9 @@ export default function Offers() {
 
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 48 }}>
-      <Stack.Screen options={{ title: 'Offers near me' }} />
-      <H1>Deals from pubs nearby</H1>
+      <Stack.Screen options={{ title: place ? `Offers near ${place.label}` : 'Offers near me' }} />
+      <H1>{place ? `Deals near ${place.label}` : 'Deals from pubs nearby'}</H1>
+      <PlacePicker />
       <Small>Posted by pubs or found on their own websites. Offers never affect the rankings.</Small>
       <Small style={{ fontFamily: Fonts.bodySemi, color: c.ink }}>How far will you go?</Small>
       <Segmented options={RADII.map((r) => ({ value: String(r), label: `${r / 1000} km` }))} value={String(radius)} onChange={(v) => setRadius(Number(v))} />

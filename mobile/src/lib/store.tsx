@@ -5,9 +5,11 @@
 
 import * as Location from 'expo-location';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AppState, Platform } from 'react-native';
 
 import { excellenceIndex, median, type AwardTier, type IndexBreakdown, type PintRating } from '@/domain/scores';
 import { checkNewRating, distanceMetres, reviewerWeight, verifyVisit, type Fix } from '@/domain/trust';
+import { isBusy, isVibe, VIBES, type Busy, type Vibe } from '@/domain/vibes';
 import { useAuth } from './auth';
 import { demoRatings, FRIENDS, ME, MY_PUB_ID, PEOPLE, PUBS, type Person, type Pub } from './demo';
 import { isSupabaseConfigured, supabase } from './supabase';
@@ -20,6 +22,9 @@ export type Rating = PintRating & {
   authorName?: string | null;
   authorHandle?: string | null;
   tags?: string[];
+  /** "What's it like?" and "How busy is it?", if they answered. */
+  vibe?: Vibe | null;
+  busy?: Busy | null;
 };
 
 export type PubExtras = {
@@ -31,12 +36,19 @@ export type PubExtras = {
   venueNote?: string | null;
   linesCleanedOn?: string | null;
   phone?: string | null;
+  /** The pub's own website, from OpenStreetMap or the pub. */
+  website?: string | null;
   /** The pub's "Book a table" page: its own, or the one on its website. */
   bookingUrl?: string | null;
   /** Whether it takes bookings, from OpenStreetMap: yes, no, required or recommended. */
   reservation?: string | null;
   /** Closed for good. Old links still open its page, but it isn't listed or rateable. */
   closed?: boolean;
+  /** Cosy, Lively, Sports or Traditional: from its website, the map and drinkers. */
+  vibes?: Vibe[];
+  /** The latest "How busy is it?" from someone there in the last two hours, and when. */
+  busyNow?: Busy | null;
+  busyAt?: string | null;
 };
 
 /** A pub as the app shows it. Atmosphere and hours are null when nobody has told us yet. */
@@ -63,7 +75,13 @@ type Store = {
   myPubId: string | null;
   addRating: (r: NewRating) => Promise<Result>;
   replyTo: (ratingId: string, text: string) => Promise<void>;
+  /** Where pubs and offers are found around: the phone, or a place someone searched for. */
   here: { lat: number; lng: number };
+  /** A place searched for instead of the phone's location, or null for near me. */
+  place: { label: string } | null;
+  /** Look up a place (an area, street or postcode); returns why not, or null once it's set. */
+  searchPlace: (q: string) => Promise<string | null>;
+  clearPlace: () => void;
   refresh: () => Promise<void>;
   /** Pubs whose name matches, nearest first. Searches every pub, not just the ones loaded. */
   searchPubs: (q: string) => Promise<PubWithScore[]>;
@@ -103,14 +121,22 @@ function DemoStore({ children }: { children: ReactNode }) {
       const city = PUBS.find((p) => p.id === r.pubId)?.city ?? '';
       if (r.pricePence != null) byCity.set(city, [...(byCity.get(city) ?? []), r.pricePence]);
     }
-    return PUBS.map((p) => ({
-      ...p,
-      score: excellenceIndex(
-        ratings.filter((r) => r.pubId === p.id),
-        { localMedianPence: median(byCity.get(p.city) ?? []) },
-      ),
-      distanceM: Math.round(distanceMetres(FULHAM, p)),
-    }));
+    return PUBS.map((p) => {
+      const here = ratings.filter((r) => r.pubId === p.id);
+      // As in the live database: a vibe two drinkers picked, and the latest busy report from
+      // someone who was there in the last two hours.
+      const said = new Map<Vibe, Set<string>>();
+      for (const r of here) if (r.vibe) said.set(r.vibe, (said.get(r.vibe) ?? new Set()).add(r.userId));
+      const report = here.find((r) => r.busy && r.verification !== 'none' && r.weight > 0 && Date.now() - Date.parse(r.ratedAt) < 2 * 3600_000);
+      return {
+        ...p,
+        vibes: VIBES.filter((v) => v === p.atmosphere || (said.get(v)?.size ?? 0) >= 2),
+        busyNow: report?.busy ?? null,
+        busyAt: report?.ratedAt ?? null,
+        score: excellenceIndex(here, { localMedianPence: median(byCity.get(p.city) ?? []) }),
+        distanceM: Math.round(distanceMetres(FULHAM, p)),
+      };
+    });
   }, [ratings]);
 
   const addRating = useCallback<Store['addRating']>(
@@ -165,6 +191,9 @@ function DemoStore({ children }: { children: ReactNode }) {
       addRating,
       replyTo,
       here: FULHAM,
+      place: null,
+      searchPlace: async () => 'Searching for a place works in the live app.',
+      clearPlace: () => {},
       refresh: async () => {},
       searchPubs: async (q) => pubs.filter((p) => matches(p.name, q)).sort(byDistance),
     }),
@@ -206,9 +235,13 @@ type DirectoryRow = {
   venue_note?: string | null;
   lines_cleaned_on?: string | null;
   phone?: string | null;
+  website?: string | null;
   booking_url?: string | null;
   reservation?: string | null;
   closed?: boolean;
+  vibes?: string[] | null;
+  busy_now?: string | null;
+  busy_at?: string | null;
 };
 
 type ClosedRow = Pick<DirectoryRow, 'id' | 'name' | 'address' | 'neighbourhood' | 'city' | 'country' | 'lat' | 'lng'>;
@@ -286,9 +319,14 @@ function toPub(r: DirectoryRow, here: { lat: number; lng: number }): PubWithScor
     venueNote: r.venue_note ?? null,
     linesCleanedOn: r.lines_cleaned_on ?? null,
     phone: r.phone ?? null,
+    website: r.website ?? null,
     bookingUrl: r.booking_url ?? null,
     reservation: r.reservation ?? null,
     closed: Boolean(r.closed),
+    // Until the database has vibes, the pub's own atmosphere is the one we know.
+    vibes: (r.vibes ?? (r.atmosphere ? [r.atmosphere] : [])).filter(isVibe),
+    busyNow: isBusy(r.busy_now) ? r.busy_now : null,
+    busyAt: r.busy_at ?? null,
     score: {
       index: r.excellence_index,
       ratingCount: r.rating_count,
@@ -358,7 +396,9 @@ async function fetchHome(here: { lat: number; lng: number }) {
 
 function LiveStore({ children }: { children: ReactNode }) {
   const { profile, status } = useAuth();
-  const [here, setHere] = useState(FULHAM);
+  const [device, setDevice] = useState(FULHAM);
+  const [place, setPlace] = useState<{ lat: number; lng: number; label: string } | null>(null);
+  const here = useMemo(() => (place ? { lat: place.lat, lng: place.lng } : device), [place, device]);
   const [pubRows, setPubRows] = useState<Map<string, DirectoryRow>>(new Map());
   const [ratings, setRatings] = useState<Map<string, Rating>>(new Map());
   const [following, setFollowing] = useState<Set<string>>(new Set());
@@ -379,19 +419,56 @@ function LiveStore({ children }: { children: ReactNode }) {
       return next;
     });
 
-  // Where am I? Ask once; Fulham until then.
+  // Where am I? Fulham until the phone says. Then kept up to date while the app is open (a new
+  // fix every 250 m or so) and checked again whenever the app comes back to the front. Small
+  // wobbles don't count, so the pub list doesn't reload for nothing.
   useEffect(() => {
-    (async () => {
+    let alive = true;
+    let watch: Location.LocationSubscription | null = null;
+    const take = (p: Location.LocationObject) => {
+      if (!alive) return;
+      const next = { lat: p.coords.latitude, lng: p.coords.longitude };
+      setDevice((d) => (distanceMetres(d, next) < 150 ? d : next));
+    };
+    const locate = async (ask: boolean) => {
       try {
-        const perm = await Location.requestForegroundPermissionsAsync();
-        if (perm.status !== 'granted') return;
-        const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-        setHere({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        const perm = ask ? await Location.requestForegroundPermissionsAsync() : await Location.getForegroundPermissionsAsync();
+        if (!alive || perm.status !== 'granted') return;
+        const recent = await Location.getLastKnownPositionAsync({ maxAge: 120_000 });
+        if (recent) take(recent);
+        take(await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+        if (!watch && alive) watch = await Location.watchPositionAsync({ accuracy: Location.Accuracy.Balanced, distanceInterval: 250 }, take);
       } catch {
-        // Stay on the default.
+        // No fix: keep the last place we knew.
       }
-    })();
+    };
+    void locate(true);
+    const app = AppState.addEventListener('change', (s) => {
+      if (s === 'active') void locate(false);
+    });
+    return () => {
+      alive = false;
+      watch?.remove();
+      app.remove();
+    };
   }, []);
+
+  const searchPlace = useCallback(async (q: string) => {
+    const text = q.trim();
+    if (text.length < 2) return 'Type an area, a street or a postcode.';
+    if (Platform.OS === 'web') return 'Searching for a place works in the iPhone and Android apps.';
+    try {
+      // The phone's own maps service finds it; the first answer in the UK or Ireland wins.
+      const found = await Location.geocodeAsync(text);
+      const hit = found.find((f) => f.latitude > 49.8 && f.latitude < 61 && f.longitude > -11 && f.longitude < 2);
+      if (!hit) return `Couldn't find ${text} in the UK or Ireland.`;
+      setPlace({ lat: hit.latitude, lng: hit.longitude, label: text.replace(/\b\w/g, (m) => m.toUpperCase()) });
+      return null;
+    } catch {
+      return "Couldn't look that up just now. Check your connection and try again.";
+    }
+  }, []);
+  const clearPlace = useCallback(() => setPlace(null), []);
 
   const refresh = useCallback(async () => {
     const home = await fetchHome(here);
@@ -484,6 +561,8 @@ function LiveStore({ children }: { children: ReactNode }) {
           photo_path: photoPath,
           tags: input.tags ?? [],
           features: input.features ?? [],
+          vibe: input.vibe ?? null,
+          busy: input.busy ?? null,
           fix: input.fix ? `SRID=4326;POINT(${input.fix.lng} ${input.fix.lat})` : null,
           fix_accuracy_m: input.fix?.accuracyM ?? null,
         })
@@ -551,10 +630,13 @@ function LiveStore({ children }: { children: ReactNode }) {
       addRating,
       replyTo,
       here,
+      place: place ? { label: place.label } : null,
+      searchPlace,
+      clearPlace,
       refresh,
       searchPubs,
     };
-  }, [pubRows, ratings, here, profile, loading, error, loadPub, following, myPubId, addRating, replyTo, refresh, searchPubs]);
+  }, [pubRows, ratings, here, place, searchPlace, clearPlace, profile, loading, error, loadPub, following, myPubId, addRating, replyTo, refresh, searchPubs]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
