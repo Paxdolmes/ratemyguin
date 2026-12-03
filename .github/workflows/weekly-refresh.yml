@@ -23,6 +23,11 @@ on:
         description: Only check how well Claude reads offers (against the 39 checked by hand in November)
         type: boolean
         default: false
+      effort:
+        description: With check, how hard Claude thinks (low costs less)
+        type: choice
+        options: [default, low, medium, high]
+        default: default
 
 permissions:
   contents: write # keeps the website text on the scrape-data branch
@@ -37,6 +42,7 @@ jobs:
     env:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       OFFERS_MODEL: ${{ vars.OFFERS_MODEL }}
+      OFFERS_EFFORT: ${{ inputs.effort != 'default' && inputs.effort || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

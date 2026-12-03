@@ -25,6 +25,7 @@ test('the request sends every page with its address and asks for JSON', () => {
   assert.equal(r.model, 'claude-haiku-5-5');
   assert.deepEqual(r.output_config.format, { type: 'json_schema', schema: SCHEMA });
   assert.equal(r.output_config.effort, 'medium');
+  assert.equal(request('claude-haiku-5-5', pub, 'Wednesday 2 December 2026', 'low').output_config.effort, 'low');
   const text = r.messages[0].content;
   assert.match(text, /^Today is Wednesday 2 December 2026\./);
   assert.match(text, /Pub: The Bell, London/);
