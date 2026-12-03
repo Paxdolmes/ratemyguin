@@ -5,6 +5,7 @@
 
 import * as Location from 'expo-location';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AppState, Platform } from 'react-native';
 
 import { excellenceIndex, median, type AwardTier, type IndexBreakdown, type PintRating } from '@/domain/scores';
 import { checkNewRating, distanceMetres, reviewerWeight, verifyVisit, type Fix } from '@/domain/trust';
@@ -63,7 +64,13 @@ type Store = {
   myPubId: string | null;
   addRating: (r: NewRating) => Promise<Result>;
   replyTo: (ratingId: string, text: string) => Promise<void>;
+  /** Where pubs and offers are found around: the phone, or a place someone searched for. */
   here: { lat: number; lng: number };
+  /** A place searched for instead of the phone's location, or null for near me. */
+  place: { label: string } | null;
+  /** Look up a place (an area, street or postcode); returns why not, or null once it's set. */
+  searchPlace: (q: string) => Promise<string | null>;
+  clearPlace: () => void;
   refresh: () => Promise<void>;
   /** Pubs whose name matches, nearest first. Searches every pub, not just the ones loaded. */
   searchPubs: (q: string) => Promise<PubWithScore[]>;
@@ -165,6 +172,9 @@ function DemoStore({ children }: { children: ReactNode }) {
       addRating,
       replyTo,
       here: FULHAM,
+      place: null,
+      searchPlace: async () => 'Searching for a place works in the live app.',
+      clearPlace: () => {},
       refresh: async () => {},
       searchPubs: async (q) => pubs.filter((p) => matches(p.name, q)).sort(byDistance),
     }),
@@ -358,7 +368,9 @@ async function fetchHome(here: { lat: number; lng: number }) {
 
 function LiveStore({ children }: { children: ReactNode }) {
   const { profile, status } = useAuth();
-  const [here, setHere] = useState(FULHAM);
+  const [device, setDevice] = useState(FULHAM);
+  const [place, setPlace] = useState<{ lat: number; lng: number; label: string } | null>(null);
+  const here = useMemo(() => (place ? { lat: place.lat, lng: place.lng } : device), [place, device]);
   const [pubRows, setPubRows] = useState<Map<string, DirectoryRow>>(new Map());
   const [ratings, setRatings] = useState<Map<string, Rating>>(new Map());
   const [following, setFollowing] = useState<Set<string>>(new Set());
@@ -379,19 +391,56 @@ function LiveStore({ children }: { children: ReactNode }) {
       return next;
     });
 
-  // Where am I? Ask once; Fulham until then.
+  // Where am I? Fulham until the phone says. Then kept up to date while the app is open (a new
+  // fix every 250 m or so) and checked again whenever the app comes back to the front. Small
+  // wobbles don't count, so the pub list doesn't reload for nothing.
   useEffect(() => {
-    (async () => {
+    let alive = true;
+    let watch: Location.LocationSubscription | null = null;
+    const take = (p: Location.LocationObject) => {
+      if (!alive) return;
+      const next = { lat: p.coords.latitude, lng: p.coords.longitude };
+      setDevice((d) => (distanceMetres(d, next) < 150 ? d : next));
+    };
+    const locate = async (ask: boolean) => {
       try {
-        const perm = await Location.requestForegroundPermissionsAsync();
-        if (perm.status !== 'granted') return;
-        const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-        setHere({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        const perm = ask ? await Location.requestForegroundPermissionsAsync() : await Location.getForegroundPermissionsAsync();
+        if (!alive || perm.status !== 'granted') return;
+        const recent = await Location.getLastKnownPositionAsync({ maxAge: 120_000 });
+        if (recent) take(recent);
+        take(await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+        if (!watch && alive) watch = await Location.watchPositionAsync({ accuracy: Location.Accuracy.Balanced, distanceInterval: 250 }, take);
       } catch {
-        // Stay on the default.
+        // No fix: keep the last place we knew.
       }
-    })();
+    };
+    void locate(true);
+    const app = AppState.addEventListener('change', (s) => {
+      if (s === 'active') void locate(false);
+    });
+    return () => {
+      alive = false;
+      watch?.remove();
+      app.remove();
+    };
   }, []);
+
+  const searchPlace = useCallback(async (q: string) => {
+    const text = q.trim();
+    if (text.length < 2) return 'Type an area, a street or a postcode.';
+    if (Platform.OS === 'web') return 'Searching for a place works in the iPhone and Android apps.';
+    try {
+      // The phone's own maps service finds it; the first answer in the UK or Ireland wins.
+      const found = await Location.geocodeAsync(text);
+      const hit = found.find((f) => f.latitude > 49.8 && f.latitude < 61 && f.longitude > -11 && f.longitude < 2);
+      if (!hit) return `Couldn't find ${text} in the UK or Ireland.`;
+      setPlace({ lat: hit.latitude, lng: hit.longitude, label: text.replace(/\b\w/g, (m) => m.toUpperCase()) });
+      return null;
+    } catch {
+      return "Couldn't look that up just now. Check your connection and try again.";
+    }
+  }, []);
+  const clearPlace = useCallback(() => setPlace(null), []);
 
   const refresh = useCallback(async () => {
     const home = await fetchHome(here);
@@ -551,10 +600,13 @@ function LiveStore({ children }: { children: ReactNode }) {
       addRating,
       replyTo,
       here,
+      place: place ? { label: place.label } : null,
+      searchPlace,
+      clearPlace,
       refresh,
       searchPubs,
     };
-  }, [pubRows, ratings, here, profile, loading, error, loadPub, following, myPubId, addRating, replyTo, refresh, searchPubs]);
+  }, [pubRows, ratings, here, place, searchPlace, clearPlace, profile, loading, error, loadPub, following, myPubId, addRating, replyTo, refresh, searchPubs]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
