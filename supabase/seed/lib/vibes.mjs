@@ -1,6 +1,7 @@
 // Sorting pubs into Cosy, Lively, Sports and Traditional from what their own websites say:
-// the lines worth keeping from a page, the prompt, the output schema and the checks on what
-// comes back. Used by scrape-offers.mjs and read-vibes.mjs, tested in vibes.test.mjs.
+// the lines worth keeping from a page, which pubs to sort, the prompt, the output schema and
+// the checks on what comes back. Used by scrape-offers.mjs and read-vibes.mjs, tested in
+// vibes.test.mjs.
 import { text } from './web.mjs';
 
 export const VIBES = ['Traditional', 'Cosy', 'Lively', 'Sports'];
@@ -80,6 +81,12 @@ export const SCHEMA = {
   required: ['vibes'],
   additionalProperties: false,
 };
+
+/** The pubs to sort this week: each pub is sorted once, when we first have its description.
+ *  `sorted` holds the ids of pubs already sorted. */
+export function toSort(pubs, sorted) {
+  return pubs.filter((p) => p.about && !sorted.has(p.id));
+}
 
 /** The Messages API request for one pub's description. */
 export function request(model, pub) {

@@ -70,10 +70,9 @@ async function visit(pub) {
     if (p) pageTexts.push(text(p.html));
   }
   const kept = pages.filter((p) => p.text);
-  const fingerprint = (s) => createHash('sha1').update(s).digest('hex').slice(0, 16);
-  const hash = fingerprint(kept.map((p) => `${p.url}\n${p.text}`).join('\n'));
+  const hash = createHash('sha1').update(kept.map((p) => `${p.url}\n${p.text}`).join('\n')).digest('hex').slice(0, 16);
   const about = aboutText(metaDescription(home.html), pageTexts);
-  return { ...pub, pages: kept, booking_url: booking, hash, about, about_hash: about ? fingerprint(about) : null };
+  return { ...pub, pages: kept, booking_url: booking, hash, about };
 }
 
 const read = [];
