@@ -2,7 +2,7 @@
 // staging table, then private.finish_osm_import() applies the whole city in one go: new pubs
 // are added, renamed ones updated, redrawn ones keep their ratings and pubs missing for two
 // weeks are marked closed (see the weekly_refresh migration). Safe to run again.
-// Usage: SUPABASE_ACCESS_TOKEN=… PROJECT_REF=… node osm-pubs.mjs london [dublin manchester] | all
+// Usage: SUPABASE_ACCESS_TOKEN=… PROJECT_REF=… node osm-pubs.mjs london [dublin] | all
 // Data © OpenStreetMap contributors, ODbL.
 import { randomUUID } from 'node:crypto';
 

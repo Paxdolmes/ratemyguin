@@ -1,7 +1,7 @@
 name: Weekly refresh
 
 # Every Monday morning, with nobody needed:
-#  1. Pubs: reloads London, Dublin and Manchester from OpenStreetMap. New pubs appear, renamed
+#  1. Pubs: reloads London and Dublin from OpenStreetMap. New pubs appear, renamed
 #     ones update, and pubs gone from the map for two weeks are marked closed (never deleted).
 #  2. Offers: renews offers still shown on pubs' websites; the rest lapse.
 #  3. Pub websites: looks for offers and "Book a table" links (respecting robots.txt).

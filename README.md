@@ -54,7 +54,7 @@ GitHub Actions workflows look after the database. They need the repository secre
 
 - **Deploy Supabase** runs on every merge that touches `supabase/`. It applies new migrations and sets the sign-in code email.
 - **Weekly refresh** runs every Monday at 04:17 UTC, with nobody needed, and can be run by hand from the Actions tab:
-  1. Reloads every pub in London, Dublin and Manchester from OpenStreetMap. New pubs appear, renamed ones update (and show under New on the map), and pubs missing from the map for two weeks are marked closed: hidden, never deleted, so their ratings stay. A download missing more than 10% of a city is refused. Owners' own hours and website are kept.
+  1. Reloads every pub in London and Dublin from OpenStreetMap. New pubs appear, renamed ones update (and show under New on the map), and pubs missing from the map for two weeks are marked closed: hidden, never deleted, so their ratings stay. A download missing more than 10% of a city is refused. Owners' own hours and website are kept.
   2. Renews offers found on pubs' websites while the page still shows them; the rest lapse after four weeks.
   3. Visits pub websites (respecting `robots.txt`, one page at a time per site) for offers and "Book a table" links. The text is kept on the `scrape-data` branch.
   4. With an `ANTHROPIC_API_KEY` secret, Claude reads the pages that changed and adds new offers, labelled "From the pub's website" with a link. It uses Claude Haiku 5.5 unless the `OFFERS_MODEL` repository variable names another model; a typical week costs a few cents. Run the workflow by hand with **check** ticked to score a model against the 39 offers checked by hand in November before trusting it.
