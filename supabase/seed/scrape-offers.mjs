@@ -1,6 +1,8 @@
 // Weekly: visits pubs' own websites (respecting robots.txt, one page at a time per site) and
 //  * saves the text around offers to a file (the workflow keeps it on the scrape-data branch)
 //    for the Claude reader, read-offers.mjs, with a fingerprint so only changed pages are re-read;
+//  * saves what the pages say the pub is like (its description, fires, live music, sport...)
+//    for read-vibes.mjs, which sorts pubs into Cosy, Lively, Sports and Traditional;
 //  * finds each pub's "Book a table" link and saves it. A link the pub set itself always wins.
 // Usage: SUPABASE_ACCESS_TOKEN=… PROJECT_REF=… node scrape-offers.mjs out.jsonl [limit]
 import { createHash } from 'node:crypto';
@@ -9,6 +11,7 @@ import { writeFileSync } from 'node:fs';
 import { jsonb, query } from './lib/db.mjs';
 import { findBookingLink } from './lib/offers.mjs';
 import { report } from './lib/report.mjs';
+import { aboutText, metaDescription } from './lib/vibes.mjs';
 import { allowed, get, links, pool, text } from './lib/web.mjs';
 
 const [out = 'offer-pages.jsonl', limitArg = '8000'] = process.argv.slice(2);
@@ -19,6 +22,8 @@ console.log(`${pubs.length} pubs with websites`);
 
 const KEY = /(offer|deal|special|happy hour|quiz|£\s?\d|half price|% off|two for|2 for|pie|roast|burger|steak night|curry night|wings|bottomless|live music|comedy|karaoke|sunday|monday|tuesday|wednesday|thursday|friday|saturday)/i;
 const LINK = /(offer|deal|special|whats-?on|what-s-on|events?|happening|food|kitchen)/i;
+// One more page, for what the pub is like only.
+const ABOUT = /(about|our-?story|history|heritage|the-?pub)/i;
 
 // Only the lines that look like offers, with a little context.
 function snippets(t) {
@@ -36,26 +41,39 @@ async function visit(pub) {
   const home = await get(site);
   if (!home) return null;
   const origin = new URL(home.url).origin;
-  const pages = [{ url: home.url, text: snippets(text(home.html)) }];
+  const homeText = text(home.html);
+  const pages = [{ url: home.url, text: snippets(homeText) }];
+  const pageTexts = [homeText];
   let booking = findBookingLink(home.html, home.url);
-  const more = [...new Set(links(home.html, home.url).map((l) => l.url).filter((u) => {
+  const sameSite = (pattern) => (u) => {
     try {
       const x = new URL(u);
-      return x.origin === origin && LINK.test(x.pathname);
+      return x.origin === origin && pattern.test(x.pathname);
     } catch {
       return false;
     }
-  }))].slice(0, 3);
+  };
+  const onHome = [...new Set(links(home.html, home.url).map((l) => l.url))];
+  const more = onHome.filter(sameSite(LINK)).slice(0, 3);
   for (const url of more) {
     if (!(await allowed(url))) continue;
     const p = await get(url);
     if (!p) continue;
-    pages.push({ url: p.url, text: snippets(text(p.html)) });
+    const pageText = text(p.html);
+    pages.push({ url: p.url, text: snippets(pageText) });
+    pageTexts.push(pageText);
     booking ??= findBookingLink(p.html, p.url);
   }
+  const aboutPage = onHome.find((u) => sameSite(ABOUT)(u) && !more.includes(u) && u !== home.url);
+  if (aboutPage && (await allowed(aboutPage))) {
+    const p = await get(aboutPage);
+    if (p) pageTexts.push(text(p.html));
+  }
   const kept = pages.filter((p) => p.text);
-  const hash = createHash('sha1').update(kept.map((p) => `${p.url}\n${p.text}`).join('\n')).digest('hex').slice(0, 16);
-  return { ...pub, pages: kept, booking_url: booking, hash };
+  const fingerprint = (s) => createHash('sha1').update(s).digest('hex').slice(0, 16);
+  const hash = fingerprint(kept.map((p) => `${p.url}\n${p.text}`).join('\n'));
+  const about = aboutText(metaDescription(home.html), pageTexts);
+  return { ...pub, pages: kept, booking_url: booking, hash, about, about_hash: about ? fingerprint(about) : null };
 }
 
 const read = [];
@@ -69,7 +87,9 @@ await pool(pubs, 16, async (pub) => {
 });
 
 const withOffers = read.filter((r) => r.pages.length);
-writeFileSync(out, withOffers.map(({ booking_url, ...r }) => JSON.stringify(r)).join('\n'));
+const withAbout = read.filter((r) => r.about);
+const saved = read.filter((r) => r.pages.length || r.about);
+writeFileSync(out, saved.map(({ booking_url, ...r }) => JSON.stringify(r)).join('\n'));
 
 let changed = 0;
 const rows = read.map((r) => ({ pub_id: r.id, url: r.booking_url }));
@@ -80,4 +100,4 @@ for (let i = 0; i < rows.length; i += 1000) {
 
 report('### Pub websites');
 report(`- ${pubs.length} pub websites: ${read.length} read, ${robots} ask robots not to, ${unreadable} didn't answer.`);
-report(`- ${withOffers.length} mention offers or events (saved for reading). ${read.filter((r) => r.booking_url).length} have a booking link; ${changed} booking links changed this week.`);
+report(`- ${withOffers.length} mention offers or events, and ${withAbout.length} say what the pub is like (saved for reading). ${read.filter((r) => r.booking_url).length} have a booking link; ${changed} booking links changed this week.`);

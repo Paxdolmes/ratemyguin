@@ -1,6 +1,8 @@
 // Shared types, constants and helpers for the website. Data comes from the live
 // ratemyGuin database (see lib/live.ts); nothing here is sample data.
 
+import type { Busy, Vibe } from "./vibes"
+
 export type City = string
 
 export type Components = {
@@ -52,6 +54,9 @@ export type Pub = {
   bookingUrl?: string | null // the pub's own "Book a table" page, or the one on its website
   reservation?: string | null // takes bookings? yes, no, required or recommended (OpenStreetMap)
   closed?: boolean // closed for good: old links still work, but it isn't listed
+  vibes?: Vibe[] // Cosy, Lively, Sports or Traditional: from its website, the map and drinkers
+  busyNow?: Busy | null // the latest "How busy is it?" from someone there in the last two hours
+  busyAt?: string | null
 }
 
 export const ACCREDITATIONS = {

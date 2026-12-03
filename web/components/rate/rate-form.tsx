@@ -8,6 +8,7 @@ import { VerifyCard, type VerifyState } from "./verify-card"
 import { PubBadge } from "@/components/pub/pub-badge"
 import { loadPub, searchPubs, submitRating, useSession } from "@/lib/live"
 import { FEATURES, TAGS, currencyFor, distanceKm, pubHref, type FeatureKey, type Pub, type TagKey } from "@/lib/pubs"
+import { BUSY, VIBES, type Busy, type Vibe } from "@/lib/vibes"
 
 const PARTS = [
   { key: "pour", label: "Pour", hint: "Two-part pour, left to settle" },
@@ -18,6 +19,12 @@ const PARTS = [
 ] as const
 
 type PartKey = (typeof PARTS)[number]["key"]
+
+/** A choice chip's look, on or off. */
+const chip = (on: boolean) =>
+  on
+    ? "rounded-full border border-stout bg-stout px-3 py-1.5 text-sm font-medium text-cream"
+    : "rounded-full border border-border bg-paper px-3 py-1.5 text-sm font-medium hover:bg-cream"
 
 function PubPicker({ onPick }: { onPick: (p: Pub) => void }) {
   const [text, setText] = useState("")
@@ -86,6 +93,8 @@ export function RateForm({ initialSlug }: { initialSlug?: string }) {
   const [note, setNote] = useState("")
   const [tags, setTags] = useState<TagKey[]>([])
   const [features, setFeatures] = useState<FeatureKey[]>([])
+  const [vibe, setVibe] = useState<Vibe | null>(null)
+  const [howBusy, setHowBusy] = useState<Busy | null>(null)
   const today = new Date().toISOString().slice(0, 10)
   const [visitedOn, setVisitedOn] = useState(today)
   const [photo, setPhoto] = useState<File | null>(null)
@@ -135,6 +144,9 @@ export function RateForm({ initialSlug }: { initialSlug?: string }) {
     )
   }
 
+  // Only someone at the pub today can say how busy it is, so it's only asked then.
+  const canSayBusy = verify.status === "verified" && visitedOn === today
+
   const submit = async () => {
     if (!pub || !session) return
     setBusy(true)
@@ -149,6 +161,8 @@ export function RateForm({ initialSlug }: { initialSlug?: string }) {
         fix,
         tags,
         features,
+        vibe,
+        busy: canSayBusy ? howBusy : null,
         visitedOn,
         photo,
       })
@@ -300,6 +314,31 @@ export function RateForm({ initialSlug }: { initialSlug?: string }) {
               )
             })}
           </div>
+        </fieldset>
+
+        <fieldset className="flex flex-col gap-3">
+          <legend className="mb-2 font-display text-2xl font-bold">What&apos;s the pub like?</legend>
+          <p className="-mt-1 text-sm text-muted-foreground">Optional. Helps people find the pub they&apos;re after.</p>
+          <div className="flex flex-wrap gap-2">
+            {VIBES.map((v) => (
+              <button key={v} type="button" aria-pressed={vibe === v} onClick={() => setVibe(vibe === v ? null : v)} className={chip(vibe === v)}>
+                {v}
+              </button>
+            ))}
+          </div>
+          {canSayBusy && (
+            <>
+              <span className="mt-3 font-display text-lg font-semibold">How busy is it right now?</span>
+              <div className="flex flex-wrap gap-2">
+                {(Object.keys(BUSY) as Busy[]).map((b) => (
+                  <button key={b} type="button" aria-pressed={howBusy === b} onClick={() => setHowBusy(howBusy === b ? null : b)} className={chip(howBusy === b)}>
+                    {BUSY[b]}
+                  </button>
+                ))}
+              </div>
+              <p className="text-sm text-muted-foreground">Shows on the pub&apos;s page for the next two hours.</p>
+            </>
+          )}
         </fieldset>
       </div>
 

@@ -9,6 +9,7 @@ import { AppState, Platform } from 'react-native';
 
 import { excellenceIndex, median, type AwardTier, type IndexBreakdown, type PintRating } from '@/domain/scores';
 import { checkNewRating, distanceMetres, reviewerWeight, verifyVisit, type Fix } from '@/domain/trust';
+import { isBusy, isVibe, VIBES, type Busy, type Vibe } from '@/domain/vibes';
 import { useAuth } from './auth';
 import { demoRatings, FRIENDS, ME, MY_PUB_ID, PEOPLE, PUBS, type Person, type Pub } from './demo';
 import { isSupabaseConfigured, supabase } from './supabase';
@@ -21,6 +22,9 @@ export type Rating = PintRating & {
   authorName?: string | null;
   authorHandle?: string | null;
   tags?: string[];
+  /** "What's it like?" and "How busy is it?", if they answered. */
+  vibe?: Vibe | null;
+  busy?: Busy | null;
 };
 
 export type PubExtras = {
@@ -40,6 +44,11 @@ export type PubExtras = {
   reservation?: string | null;
   /** Closed for good. Old links still open its page, but it isn't listed or rateable. */
   closed?: boolean;
+  /** Cosy, Lively, Sports or Traditional: from its website, the map and drinkers. */
+  vibes?: Vibe[];
+  /** The latest "How busy is it?" from someone there in the last two hours, and when. */
+  busyNow?: Busy | null;
+  busyAt?: string | null;
 };
 
 /** A pub as the app shows it. Atmosphere and hours are null when nobody has told us yet. */
@@ -112,14 +121,22 @@ function DemoStore({ children }: { children: ReactNode }) {
       const city = PUBS.find((p) => p.id === r.pubId)?.city ?? '';
       if (r.pricePence != null) byCity.set(city, [...(byCity.get(city) ?? []), r.pricePence]);
     }
-    return PUBS.map((p) => ({
-      ...p,
-      score: excellenceIndex(
-        ratings.filter((r) => r.pubId === p.id),
-        { localMedianPence: median(byCity.get(p.city) ?? []) },
-      ),
-      distanceM: Math.round(distanceMetres(FULHAM, p)),
-    }));
+    return PUBS.map((p) => {
+      const here = ratings.filter((r) => r.pubId === p.id);
+      // As in the live database: a vibe two drinkers picked, and the latest busy report from
+      // someone who was there in the last two hours.
+      const said = new Map<Vibe, Set<string>>();
+      for (const r of here) if (r.vibe) said.set(r.vibe, (said.get(r.vibe) ?? new Set()).add(r.userId));
+      const report = here.find((r) => r.busy && r.verification !== 'none' && r.weight > 0 && Date.now() - Date.parse(r.ratedAt) < 2 * 3600_000);
+      return {
+        ...p,
+        vibes: VIBES.filter((v) => v === p.atmosphere || (said.get(v)?.size ?? 0) >= 2),
+        busyNow: report?.busy ?? null,
+        busyAt: report?.ratedAt ?? null,
+        score: excellenceIndex(here, { localMedianPence: median(byCity.get(p.city) ?? []) }),
+        distanceM: Math.round(distanceMetres(FULHAM, p)),
+      };
+    });
   }, [ratings]);
 
   const addRating = useCallback<Store['addRating']>(
@@ -222,6 +239,9 @@ type DirectoryRow = {
   booking_url?: string | null;
   reservation?: string | null;
   closed?: boolean;
+  vibes?: string[] | null;
+  busy_now?: string | null;
+  busy_at?: string | null;
 };
 
 type ClosedRow = Pick<DirectoryRow, 'id' | 'name' | 'address' | 'neighbourhood' | 'city' | 'country' | 'lat' | 'lng'>;
@@ -303,6 +323,10 @@ function toPub(r: DirectoryRow, here: { lat: number; lng: number }): PubWithScor
     bookingUrl: r.booking_url ?? null,
     reservation: r.reservation ?? null,
     closed: Boolean(r.closed),
+    // Until the database has vibes, the pub's own atmosphere is the one we know.
+    vibes: (r.vibes ?? (r.atmosphere ? [r.atmosphere] : [])).filter(isVibe),
+    busyNow: isBusy(r.busy_now) ? r.busy_now : null,
+    busyAt: r.busy_at ?? null,
     score: {
       index: r.excellence_index,
       ratingCount: r.rating_count,
@@ -537,6 +561,8 @@ function LiveStore({ children }: { children: ReactNode }) {
           photo_path: photoPath,
           tags: input.tags ?? [],
           features: input.features ?? [],
+          vibe: input.vibe ?? null,
+          busy: input.busy ?? null,
           fix: input.fix ? `SRID=4326;POINT(${input.fix.lng} ${input.fix.lat})` : null,
           fix_accuracy_m: input.fix?.accuracyM ?? null,
         })

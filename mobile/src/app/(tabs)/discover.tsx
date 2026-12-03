@@ -9,10 +9,11 @@ import { PubMap } from '@/components/map';
 import { PlacePicker } from '@/components/place-picker';
 import { AwardChip, Body, Button, Chip, EmptyState, H1, H2, IndexScore, Initials, LinkRow, SearchField, Segmented, Small, tick } from '@/components/ui';
 import { Fonts, Radius, usePalette } from '@/constants/theme';
+import { VIBES } from '@/domain/vibes';
 import { formatDistance, formatPrice, useStore, type PubWithScore } from '@/lib/store';
 
 type Sort = 'near' | 'best' | 'cheapest';
-const ATMOS = ['Any', 'Traditional', 'Cosy', 'Lively', 'Sports'] as const;
+const ATMOS = ['Any', ...VIBES] as const;
 const SCOPES = ['Near me', 'London', 'Dublin'] as const;
 const SORTS = [
   { value: 'best', label: 'Best rated' },
@@ -59,7 +60,7 @@ export default function Discover() {
     let l: PubWithScore[] = pubs;
     if (scope === 'Near me') l = l.filter((p) => (p.distanceM ?? Infinity) <= 5000);
     else l = l.filter((p) => p.city === scope);
-    if (atmos !== 'Any') l = l.filter((p) => p.atmosphere === atmos);
+    if (atmos !== 'Any') l = l.filter((p) => p.vibes?.includes(atmos) || p.atmosphere === atmos);
     if (topOnly) l = l.filter((p) => (p.score.index ?? 0) >= TOP_SCORE);
     return [...l].sort((a, b) => {
       if (sort === 'near') return nearest(a, b);

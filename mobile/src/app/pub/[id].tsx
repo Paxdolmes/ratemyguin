@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { BadgeCheck, Beer, CalendarCheck, ChevronDown, ChevronUp, Clock, DoorClosed, Footprints, Globe, MapPin, Phone, TrainFront } from 'lucide-react-native';
+import { BadgeCheck, Beer, CalendarCheck, ChevronDown, ChevronUp, Clock, DoorClosed, Footprints, Globe, MapPin, Phone, TrainFront, Users } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Alert, Image, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { AwardChip, Body, Button, Card, EmptyState, H1, H2, IndexScore, Initials
 import { Fonts, usePalette } from '@/constants/theme';
 import { openState, parseHours, weekLines } from '@/domain/hours';
 import { FEATURES, TAGS, type FeatureKey, type TagKey } from '@/domain/tags';
+import { busyReport } from '@/domain/vibes';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { AWARD_DISCLAIMER, AWARDS, MIN_RATINGS_FOR_INDEX } from '@/domain/scores';
 import { formatDistance, formatPrice, useStore } from '@/lib/store';
@@ -107,6 +108,8 @@ export default function PubProfile() {
   }, [p?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!p) return <ScreenMessage loading={!looked} message={looked ? "We couldn't find this pub." : undefined} />;
   const s = p.score;
+  const vibes = p.vibes?.length ? p.vibes : p.atmosphere ? [p.atmosphere] : [];
+  const crowd = p.closed ? null : busyReport(p.busyNow, p.busyAt);
   const ratings = ratingsFor(p.id).slice(0, 12);
 
   return (
@@ -125,10 +128,16 @@ export default function PubProfile() {
           <Small style={{ flex: 1 }}>{[[p.address, p.neighbourhood].filter(Boolean).join(', '), formatDistance(p.distanceM)].filter(Boolean).join(' · ')}</Small>
         </View>
         {p.hours && !p.closed ? <HoursRow hours={p.hours} /> : null}
-        {p.atmosphere || s.medianPricePence != null ? (
+        {crowd ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Users size={14} color={c.brand} />
+            <Small style={{ flex: 1, color: c.brand, fontFamily: Fonts.bodySemi }}>{crowd}</Small>
+          </View>
+        ) : null}
+        {vibes.length || s.medianPricePence != null ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Beer size={14} color={c.inkMuted} />
-            <Small style={{ flex: 1 }}>{[p.atmosphere, s.medianPricePence != null ? `Pint ${formatPrice(s.medianPricePence)}` : null].filter(Boolean).join(' · ')}</Small>
+            <Small style={{ flex: 1 }}>{[vibes.join(', '), s.medianPricePence != null ? `Pint ${formatPrice(s.medianPricePence)}` : null].filter(Boolean).join(' · ')}</Small>
           </View>
         ) : null}
       </View>
