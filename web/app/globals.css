@@ -234,3 +234,20 @@
 .rmg-tiles {
   filter: grayscale(0.85) sepia(0.22) brightness(1.04) contrast(0.92);
 }
+
+/* Pub names on the map, shown when zoomed in to street level. */
+.leaflet-tooltip.rmg-name {
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #17110d;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  border-radius: 6px;
+  box-shadow: none;
+  white-space: nowrap;
+}
+.leaflet-tooltip-top.rmg-name::before {
+  display: none;
+}
