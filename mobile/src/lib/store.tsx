@@ -32,6 +32,8 @@ export type PubExtras = {
   venueNote?: string | null;
   linesCleanedOn?: string | null;
   phone?: string | null;
+  /** The pub's own website, from OpenStreetMap or the pub. */
+  website?: string | null;
   /** The pub's "Book a table" page: its own, or the one on its website. */
   bookingUrl?: string | null;
   /** Whether it takes bookings, from OpenStreetMap: yes, no, required or recommended. */
@@ -216,6 +218,7 @@ type DirectoryRow = {
   venue_note?: string | null;
   lines_cleaned_on?: string | null;
   phone?: string | null;
+  website?: string | null;
   booking_url?: string | null;
   reservation?: string | null;
   closed?: boolean;
@@ -296,6 +299,7 @@ function toPub(r: DirectoryRow, here: { lat: number; lng: number }): PubWithScor
     venueNote: r.venue_note ?? null,
     linesCleanedOn: r.lines_cleaned_on ?? null,
     phone: r.phone ?? null,
+    website: r.website ?? null,
     bookingUrl: r.booking_url ?? null,
     reservation: r.reservation ?? null,
     closed: Boolean(r.closed),

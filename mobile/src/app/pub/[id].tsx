@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { BadgeCheck, Beer, CalendarCheck, Clock, DoorClosed, Footprints, MapPin, Phone, TrainFront } from 'lucide-react-native';
+import { BadgeCheck, Beer, CalendarCheck, ChevronDown, ChevronUp, Clock, DoorClosed, Footprints, Globe, MapPin, Phone, TrainFront } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Alert, Image, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +9,7 @@ import { PubMiniMap } from '@/components/map';
 import { PubExtras } from '@/components/pub-extras';
 import { AwardChip, Body, Button, Card, EmptyState, H1, H2, IndexScore, Initials, ScoreBar, ScreenMessage, Small } from '@/components/ui';
 import { Fonts, usePalette } from '@/constants/theme';
+import { openState, parseHours, weekLines } from '@/domain/hours';
 import { FEATURES, TAGS, type FeatureKey, type TagKey } from '@/domain/tags';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { AWARD_DISCLAIMER, AWARDS, MIN_RATINGS_FOR_INDEX } from '@/domain/scores';
@@ -35,6 +36,56 @@ function reportOrBlock(ratingId: string) {
     },
     { text: 'Cancel', style: 'cancel' },
   ]);
+}
+
+/** OpenStreetMap often leaves off the https://, and sometimes lists two sites. */
+const siteUrl = (website: string) => {
+  const first = website.split(';')[0].trim();
+  return /^https?:\/\//i.test(first) ? first : `https://${first}`;
+};
+
+/** Open now, or when it opens next; tap for the whole week. Hours we can't read for sure are
+ *  shown as written instead. */
+function HoursRow({ hours }: { hours: string }) {
+  const c = usePalette();
+  const [showWeek, setShowWeek] = useState(false);
+  const parsed = parseHours(hours);
+  const state = openState(parsed);
+  if (!parsed || !state) {
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Clock size={14} color={c.inkMuted} />
+        <Small style={{ flex: 1 }}>{hours}</Small>
+      </View>
+    );
+  }
+  const tint = state.open ? c.success : c.inkMuted;
+  return (
+    <View style={{ gap: 4 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: showWeek }}
+        accessibilityLabel={`${state.label}. Opening hours`}
+        hitSlop={6}
+        onPress={() => setShowWeek((v) => !v)}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Clock size={14} color={tint} />
+        <Small style={{ color: tint, fontFamily: Fonts.bodySemi }}>{state.label}</Small>
+        {showWeek ? <ChevronUp size={14} color={c.inkMuted} /> : <ChevronDown size={14} color={c.inkMuted} />}
+      </Pressable>
+      {showWeek ? (
+        <View style={{ paddingLeft: 20, gap: 2 }}>
+          {weekLines(parsed).map((l) => (
+            <View key={l.days} style={{ flexDirection: 'row', gap: 10 }}>
+              <Small style={{ width: 80 }}>{l.days}</Small>
+              <Small style={{ flex: 1 }}>{l.times}</Small>
+            </View>
+          ))}
+          <Small style={{ color: c.inkSubtle }}>Bank holiday hours may differ.</Small>
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 export default function PubProfile() {
@@ -73,10 +124,11 @@ export default function PubProfile() {
           <MapPin size={14} color={c.inkMuted} />
           <Small style={{ flex: 1 }}>{[[p.address, p.neighbourhood].filter(Boolean).join(', '), formatDistance(p.distanceM)].filter(Boolean).join(' · ')}</Small>
         </View>
-        {p.hours || p.atmosphere || s.medianPricePence != null ? (
+        {p.hours && !p.closed ? <HoursRow hours={p.hours} /> : null}
+        {p.atmosphere || s.medianPricePence != null ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Clock size={14} color={c.inkMuted} />
-            <Small style={{ flex: 1 }}>{[p.hours, p.atmosphere, s.medianPricePence != null ? `Pint ${formatPrice(s.medianPricePence)}` : null].filter(Boolean).join(' · ')}</Small>
+            <Beer size={14} color={c.inkMuted} />
+            <Small style={{ flex: 1 }}>{[p.atmosphere, s.medianPricePence != null ? `Pint ${formatPrice(s.medianPricePence)}` : null].filter(Boolean).join(' · ')}</Small>
           </View>
         ) : null}
       </View>
@@ -119,15 +171,30 @@ export default function PubProfile() {
               <Text style={{ fontFamily: Fonts.bodySemi, color: c.brand }}>Book a table</Text>
             </Pressable>
           ) : null}
+          {p.website && !p.closed ? (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={`${p.name} website`}
+              hitSlop={6}
+              onPress={() => {
+                const url = siteUrl(p.website!);
+                void WebBrowser.openBrowserAsync(url).catch(() => Linking.openURL(url));
+              }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Globe size={16} color={c.brand} />
+              <Text style={{ fontFamily: Fonts.bodySemi, color: c.brand }}>Website</Text>
+            </Pressable>
+          ) : null}
           {p.phone && !p.closed ? (
             <Pressable
               accessibilityRole="link"
+              accessibilityLabel={`Call ${p.name} on ${p.phone}`}
               hitSlop={6}
               onPress={() => void Linking.openURL(`tel:${p.phone!.replace(/[^\d+]/g, '')}`)}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Phone size={16} color={c.brand} />
               <Text style={{ fontFamily: Fonts.bodySemi, color: c.brand }}>
-                {!p.bookingUrl && p.reservation && p.reservation !== 'no' ? 'Call to book' : 'Call'}
+                {!p.bookingUrl && p.reservation && p.reservation !== 'no' ? 'Call to book' : 'Call'} {p.phone}
               </Text>
             </Pressable>
           ) : null}

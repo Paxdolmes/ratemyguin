@@ -32,6 +32,7 @@ type DirectoryRow = {
   median_price_pence: number | null
   excellence_index: number | null
   website: string | null
+  opening_hours?: string | null
   brand: string | null
   logo_url: string | null
   image_url: string | null
@@ -53,7 +54,7 @@ type DirectoryRow = {
 }
 
 const COLS =
-  "id,name,address,neighbourhood,city,country,atmosphere,lat,lng,rating_count,verified_share,pour,taste_temperature,consistency,atmosphere_service,value,median_price_pence,excellence_index,website,brand,logo_url,image_url,pint_score,pub_score,price_updated_at,under_review,features,opened_on,added_at,venue_note,lines_cleaned_on,accreditations,venue_updated_at,claimed,phone,booking_url,reservation"
+  "id,name,address,neighbourhood,city,country,atmosphere,lat,lng,rating_count,verified_share,pour,taste_temperature,consistency,atmosphere_service,value,median_price_pence,excellence_index,website,opening_hours,brand,logo_url,image_url,pint_score,pub_score,price_updated_at,under_review,features,opened_on,added_at,venue_note,lines_cleaned_on,accreditations,venue_updated_at,claimed,phone,booking_url,reservation"
 
 function toPub(r: DirectoryRow, origin?: { lat: number; lng: number }): Pub {
   const ten = (v: number | null) => (v == null ? 0 : Math.round(Number(v) * 10))
@@ -82,6 +83,7 @@ function toPub(r: DirectoryRow, origin?: { lat: number; lng: number }): Pub {
     logoUrl: r.logo_url,
     imageUrl: r.image_url,
     website: r.website,
+    hours: r.opening_hours?.trim() || null,
     brand: r.brand,
     atmosphereTag: r.atmosphere,
     distanceKm: origin ? distanceKm(origin, r) : undefined,

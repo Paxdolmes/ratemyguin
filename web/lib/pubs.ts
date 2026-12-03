@@ -32,6 +32,7 @@ export type Pub = {
   logoUrl?: string | null
   imageUrl?: string | null
   website?: string | null
+  hours?: string | null // opening hours, OpenStreetMap style: "Mo-Th 12:00-23:00; Fr,Sa 12:00-01:00"
   brand?: string | null
   atmosphereTag?: string | null
   distanceKm?: number

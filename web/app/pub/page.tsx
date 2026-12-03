@@ -7,6 +7,7 @@ import { BadgeCheck, CalendarCheck, ChevronLeft, DoorClosed, Footprints, MapPin,
 import { AwardChip, BandChip } from "@/components/band-chip"
 import { PubMiniMap } from "@/components/pub/pub-mini-map"
 import { PubExtras } from "@/components/pub/pub-extras"
+import { OpeningHours } from "@/components/pub/opening-hours"
 import { BreakdownBars } from "@/components/pub/breakdown-bars"
 import { PubBadge } from "@/components/pub/pub-badge"
 import { RatingCard } from "@/components/pub/rating-card"
@@ -123,6 +124,7 @@ function PubPage() {
                   {pub.area !== pub.city ? `, ${pub.area}` : ""}
                 </span>
               </p>
+              {pub.hours && !pub.closed && <OpeningHours hours={pub.hours} />}
               {pub.closed && (
                 <p className="flex items-start gap-2 rounded-2xl border border-stout/15 bg-paper p-4 text-sm">
                   <DoorClosed className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
