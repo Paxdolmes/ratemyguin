@@ -8,18 +8,20 @@
 //   node read-offers.mjs --check                           accuracy check against the 39 offers
 //                                                          checked by hand in November
 //
-// The model is OFFERS_MODEL (default claude-haiku-5-5). The weekly run also needs
+// The model is OFFERS_MODEL (default claude-haiku-5-5), and OFFERS_EFFORT (low, medium or
+// high; default in lib/reader.mjs) sets how hard it thinks. The weekly run also needs
 // SUPABASE_ACCESS_TOKEN and PROJECT_REF.
 import { copyFileSync, existsSync, readFileSync } from 'node:fs';
 
 import Anthropic from '@anthropic-ai/sdk';
 
 import { jsonb, query } from './lib/db.mjs';
-import { cost, DEFAULT_MODEL, londonDate, offersFromMessage, request, score } from './lib/reader.mjs';
+import { cost, DEFAULT_EFFORT, DEFAULT_MODEL, londonDate, offersFromMessage, request, score } from './lib/reader.mjs';
 import { report } from './lib/report.mjs';
 import { pool } from './lib/web.mjs';
 
 const model = process.env.OFFERS_MODEL || DEFAULT_MODEL;
+const effort = process.env.OFFERS_EFFORT || DEFAULT_EFFORT; // low, medium or high
 const MAX_PUBS = 2500; // a ceiling on one week's spend
 const money = (d) => (d == null ? '' : d < 0.01 ? ' Cost under 1 cent.' : ` Cost about $${d.toFixed(2)}.`);
 const n = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -38,14 +40,14 @@ if (process.argv[2] === '--check') {
   const found = new Map();
   const usage = { input_tokens: 0, output_tokens: 0 };
   await pool(fixture, 4, async (pub) => {
-    const message = await client.messages.create(request(model, pub, 'Tuesday 3 November 2026'));
+    const message = await client.messages.create(request(model, pub, 'Tuesday 3 November 2026', effort));
     usage.input_tokens += message.usage.input_tokens;
     usage.output_tokens += message.usage.output_tokens;
     found.set(pub.pub_id, offersFromMessage(message, pub));
   });
   const s = score(fixture, found);
   const share = Math.round((s.found / s.total) * 100);
-  report(`- **${model}** found ${s.found} of the ${s.total} offers checked by hand in November (${share}%), ` +
+  report(`- **${model}** (${effort} effort) found ${s.found} of the ${s.total} offers checked by hand in November (${share}%), ` +
     `${s.daysRight} of those on the right days.${money(cost(model, usage))}`);
   report(share >= 80 ? '- Good enough to run every week.' : '- Not good enough yet: try a more capable model with the OFFERS_MODEL variable.');
   if (s.missed.length) report(`- Missed: ${s.missed.join('; ')}`);
@@ -65,7 +67,7 @@ if (changed.length === 0) {
 
 const today = londonDate();
 let batch = await client.messages.batches.create({
-  requests: changed.map((p) => ({ custom_id: p.id, params: request(model, p, today) })),
+  requests: changed.map((p) => ({ custom_id: p.id, params: request(model, p, today, effort) })),
 });
 console.log(`Batch ${batch.id}: ${changed.length} pubs`);
 const deadline = Date.now() + 100 * 60_000;

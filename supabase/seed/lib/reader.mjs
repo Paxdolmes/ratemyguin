@@ -60,14 +60,19 @@ export const SCHEMA = {
 export const londonDate = (d = new Date()) =>
   new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' }).format(d);
 
+/** How hard Claude thinks before answering. Lower costs less; the check says whether it's as good.
+ *  On 3 December 2026 Haiku 5.5 found 37 of the 39 hand-checked offers at low effort, and 36 at
+ *  medium for about half as much again, so the weekly run uses low. */
+export const DEFAULT_EFFORT = 'low';
+
 /** The Messages API request for one pub's pages. */
-export function request(model, pub, today) {
+export function request(model, pub, today, effort = DEFAULT_EFFORT) {
   const pages = pub.pages.map((p) => `Page: ${p.url}\n${p.text}`).join('\n\n');
   return {
     model,
     max_tokens: 8000,
     system: SYSTEM,
-    output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },
+    output_config: { effort, format: { type: 'json_schema', schema: SCHEMA } },
     messages: [{ role: 'user', content: `Today is ${today}.\nPub: ${pub.name}${pub.city ? `, ${pub.city}` : ''}\n\n${pages}` }],
   };
 }
