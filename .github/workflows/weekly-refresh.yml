@@ -7,8 +7,8 @@ name: Weekly refresh
 #  3. Pub websites: looks for offers and "Book a table" links (respecting robots.txt).
 #  4. New offers: Claude reads the pages that changed (only with an ANTHROPIC_API_KEY secret;
 #     the OFFERS_MODEL variable picks the model, the cheapest by default).
-#  5. Cosy, Lively, Sports and Traditional: Claude reads what pubs' websites say they're like
-#     (only descriptions that changed), quoting the words that show each one.
+#  5. Cosy, Lively, Sports and Traditional: Claude sorts each pub once, from what its website
+#     says it's like, quoting the words that show it. After the first run, only new pubs.
 #  6. Sends the weekly push digest to phones that switched it on.
 # Free on GitHub Actions for a public repository. GitHub only runs schedules from main.
 # Needs the SUPABASE_ACCESS_TOKEN secret. Run it by hand from the Actions tab at any time,
@@ -96,7 +96,6 @@ jobs:
         run: |
           if git fetch --depth 1 origin scrape-data 2>/dev/null; then
             git show FETCH_HEAD:offer-pages-read.jsonl > "$RUNNER_TEMP/offer-pages-read.jsonl" 2>/dev/null || true
-            git show FETCH_HEAD:vibe-pages-read.jsonl > "$RUNNER_TEMP/vibe-pages-read.jsonl" 2>/dev/null || true
           else
             echo "No earlier read, so every pub's pages count as new."
           fi
@@ -106,11 +105,11 @@ jobs:
         run: |
           if [ ! -s "$RUNNER_TEMP/offer-pages.jsonl" ]; then echo "No website text this week."; exit 0; fi
           node supabase/seed/read-offers.mjs "$RUNNER_TEMP/offer-pages.jsonl" "$RUNNER_TEMP/offer-pages-read.jsonl"
-      - name: Sort pubs into Cosy, Lively, Sports and Traditional with Claude
+      - name: Sort new pubs into Cosy, Lively, Sports and Traditional with Claude
         if: ${{ !cancelled() }}
         run: |
           if [ ! -s "$RUNNER_TEMP/offer-pages.jsonl" ]; then echo "No website text this week."; exit 0; fi
-          node supabase/seed/read-vibes.mjs "$RUNNER_TEMP/offer-pages.jsonl" "$RUNNER_TEMP/vibe-pages-read.jsonl"
+          node supabase/seed/read-vibes.mjs "$RUNNER_TEMP/offer-pages.jsonl"
       - name: Keep the website text on the scrape-data branch
         if: ${{ !cancelled() }}
         run: |
@@ -118,7 +117,6 @@ jobs:
           mkdir "$RUNNER_TEMP/data" && cd "$RUNNER_TEMP/data" && git init -q -b scrape-data
           cp "$RUNNER_TEMP/offer-pages.jsonl" .
           if [ -s "$RUNNER_TEMP/offer-pages-read.jsonl" ]; then cp "$RUNNER_TEMP/offer-pages-read.jsonl" .; fi
-          if [ -s "$RUNNER_TEMP/vibe-pages-read.jsonl" ]; then cp "$RUNNER_TEMP/vibe-pages-read.jsonl" .; fi
           git add . && git -c user.name=ratemyguin-bot -c user.email=bot@ratemyguin.com commit -qm "Pub websites $(date -u +%F)"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" scrape-data
       - name: Weekly push digest

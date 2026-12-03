@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { aboutText, metaDescription, request, SCHEMA, vibesFromMessage } from './lib/vibes.mjs';
+import { aboutText, metaDescription, request, SCHEMA, toSort, vibesFromMessage } from './lib/vibes.mjs';
 
 const pub = {
   id: '00000000-0000-0000-0000-0000000000b1',
@@ -57,4 +57,15 @@ test("nothing clear means no vibes; a reply that can't be used means none saved"
   assert.equal(vibesFromMessage(reply([], { stop_reason: 'max_tokens' }), pub), null);
   assert.equal(vibesFromMessage({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'not json' }] }, pub), null);
   assert.equal(vibesFromMessage(null, pub), null);
+});
+
+test('each pub is sorted once: only pubs with a description that were never sorted', () => {
+  const pubs = [
+    { id: 'a', about: 'Cosy snug' }, // sorted last week: not again, even if its site changed
+    { id: 'b', about: 'Live music every Friday' }, // new this week
+    { id: 'c', about: '' }, // no description yet
+    { id: 'd' }, // site didn't answer
+  ];
+  assert.deepEqual(toSort(pubs, new Set(['a'])).map((p) => p.id), ['b']);
+  assert.deepEqual(toSort(pubs, new Set()).map((p) => p.id), ['a', 'b']);
 });
