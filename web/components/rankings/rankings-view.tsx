@@ -199,7 +199,7 @@ export function RankingsView() {
             </p>
             <p className="max-w-prose text-sm leading-relaxed text-cream/75">
               Every pub needs three ratings in the last year before it gets an Excellence Index and a place in the table. Rate the
-              Guinness at your local and put it on the map.
+              Guin at your local and put it on the map.
             </p>
             <Link href="/rate/" className="inline-flex h-11 items-center gap-2 rounded-full bg-pub-light px-5 font-semibold text-stout hover:bg-cream">
               Rate a pint

@@ -55,7 +55,7 @@ export default function Leaderboards() {
       {board === 'pubs' ? (
         <>
           <View style={{ gap: 2 }}>
-            <H2>London&apos;s best Guinness</H2>
+            <H2>London&apos;s best Guin</H2>
             <Small>Excellence Index, {month}. Pubs need {MIN_RATINGS_FOR_INDEX} ratings to appear.</Small>
           </View>
           {topPubs.map((p, i) => (

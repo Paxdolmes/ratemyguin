@@ -597,7 +597,7 @@ function AwardKitCard({ pub }: { pub: Pub }) {
   const band = pub.index != null ? bandFor(pub.index) : "unbanded"
   const tier = band === "exceptional" ? "exceptional" : band === "gold" ? "goldStandard" : band === "recommended" ? "highlyRecommended" : null
   const link = `https://ratemyguin.com${pubHref(pub)}`
-  const snippet = `<a href="${link}">See our Guinness rating on ratemyGuin</a>`
+  const snippet = `<a href="${link}">See our Guin rating on ratemyGuin</a>`
   return (
     <Card icon={Award} title="Award kit">
       {tier ? (

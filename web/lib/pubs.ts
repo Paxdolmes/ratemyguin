@@ -72,7 +72,7 @@ export const FEATURES = {
   sport: "Live sport",
   quiet: "Quiet corners",
   step_free: "Step-free",
-  guinness_zero: "Guinness 0.0",
+  guinness_zero: "Guin 0.0",
 } as const
 export type FeatureKey = keyof typeof FEATURES
 

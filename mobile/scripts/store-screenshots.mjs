@@ -5,10 +5,9 @@
 //   npx expo export --platform web --output-dir /tmp/web   (with no EXPO_PUBLIC_SUPABASE_* set)
 //   node scripts/store-screenshots.mjs /tmp/web store/screenshots
 //
-// The App Store listing leaves out the Guinness name, so a screen showing it is left out too, and
-// the pub page's one line of small print saying the award isn't Guinness's is hidden. The pub
-// page's small map is left out: the web build's map tiles don't load for an automated browser,
-// and on the iPhone it's an Apple map anyway.
+// The pub page's small map is left out: the web build's map tiles don't load for an automated
+// browser, and on the iPhone it's an Apple map anyway. The listing never says Guinness, so a
+// warning flags any screen that does.
 import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -35,10 +34,11 @@ const base = `http://localhost:${server.address().port}`;
 // In the order they appear on the App Store.
 const SHOTS = [
   { name: '1-discover', path: '/discover' },
-  { name: '2-pub', path: '/pub/p1', hide: ['Independent award'], dropMap: true },
-  { name: '3-rate', path: '/rate/p1' },
-  { name: '4-pint-card', path: '/card/d1' },
-  { name: '5-passport', path: '/passport' },
+  { name: '2-rankings', path: '/leaderboards' },
+  { name: '3-pub', path: '/pub/p1', dropMap: true },
+  { name: '4-rate', path: '/rate/p1' },
+  { name: '5-pint-card', path: '/card/d1' },
+  { name: '6-passport', path: '/passport' },
 ];
 
 const browser = await chromium.launch();
@@ -62,11 +62,8 @@ for (const shot of SHOTS) {
     // The small map's box (PubMiniMap in map.web.tsx), so the page closes up around it.
     await page.locator('[data-testid="pub-mini-map"]').evaluateAll((els) => els.forEach((el) => (el.style.display = 'none')));
   }
-  for (const text of shot.hide ?? []) {
-    await page.getByText(text, { exact: false }).evaluateAll((els) => els.forEach((el) => (el.style.visibility = 'hidden')));
-  }
   const visible = await page.evaluate(() => document.body.innerText);
-  const shown = visible.split('\n').filter((l) => /guinness/i.test(l) && !l.includes('Independent award'));
+  const shown = visible.split('\n').filter((l) => /guinness/i.test(l));
   if (shown.length) console.warn(`${shot.name}: the page text mentions Guinness (${shown[0].slice(0, 60)}); check it's off screen`);
   await page.screenshot({ path: join(outDir, `${shot.name}.png`) });
   console.log(`${shot.name}.png`);

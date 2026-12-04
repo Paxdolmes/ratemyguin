@@ -208,7 +208,7 @@ export const AWARDS: Record<AwardTier, { name: string; range: string; blurb: str
   recommended: { name: 'Highly Recommended', range: '80–89', blurb: 'A very good pint', min: 80 },
 };
 
-export const AWARD_DISCLAIMER = 'Independent award. Not official Guinness recognition.';
+export const AWARD_DISCLAIMER = 'Independent award, not from any brewery.';
 
 export function awardFor(index: number): AwardTier | null {
   if (index >= 95) return 'exceptional';

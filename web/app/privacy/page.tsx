@@ -7,7 +7,7 @@ export default function Privacy() {
   return (
     <LegalPage eyebrow="Privacy" title="Your data, plainly." updated="4 December 2026">
       <p>
-        ratemyGuin is an independent guide to the Guinness in London&apos;s pubs and beyond. This page explains what we collect, why, and what
+        ratemyGuin is an independent guide to the Guin in London&apos;s pubs and beyond. This page explains what we collect, why, and what
         you can do about it. We are the data controller under UK GDPR. Questions: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
       </p>
 

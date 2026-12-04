@@ -213,7 +213,7 @@ export default function ScoringPage() {
             <h2 className="font-display text-3xl font-semibold md:text-4xl">The ratemyGuin Awards</h2>
             <p className="max-w-2xl text-sm leading-relaxed text-pretty text-stout/75">
               Once a pub has 10 or more ratings, its band becomes an award: Exceptional, Gold Standard or Highly Recommended.
-              Pubs can&apos;t enter, nominate or pay. The awards are independent and not official Guinness recognition.
+              Pubs can&apos;t enter, nominate or pay. The awards are independent, and not from any brewery.
             </p>
           </div>
           <Link
