@@ -56,7 +56,8 @@ export const AGE_RATING = {
   'datingAndRelationships': false,
   'sharedLocation': false, // location only finds pubs and checks a visit; nobody else sees it
   'socialMedia': true, // profiles, following and a friends feed
-  'socialMediaAgeRestricted': true // sign-in is for people aged 18 and over
+  // Only "true" with formal age assurance; the app asks for a date of birth (18+), which isn't.
+  'socialMediaAgeRestricted': false
 };
 
 export const REVIEW_NOTES = `ratemyGuin lists the pubs of London and Dublin and lets adults rate the pint they were served.
