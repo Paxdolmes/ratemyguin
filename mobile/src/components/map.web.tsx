@@ -136,7 +136,7 @@ export function PubMap({ pubs, here, height = 320, onPick }: Props) {
 /** One pub on a small map (web). */
 export function PubMiniMap({ pub }: { pub: PubWithScore }) {
   return (
-    <View style={{ borderRadius: 18, overflow: 'hidden' }}>
+    <View testID="pub-mini-map" style={{ borderRadius: 18, overflow: 'hidden' }}>
       <PubMap pubs={[pub]} here={pub} height={150} onPick={() => {}} />
     </View>
   );
