@@ -1,6 +1,6 @@
 # RateMyGuin privacy policy
 
-_Last updated 2 December 2026_
+_Last updated 4 December 2026_
 
 RateMyGuin is an independent app for finding, rating and ranking pints of Guinness. It is not affiliated with Guinness
 or Diageo. This policy says what the app collects and why. If the app changes what it stores, this page changes too.
