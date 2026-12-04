@@ -68,7 +68,7 @@ export default function PintCard() {
                 <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: '#2E241C' }}>
                   <View style={{ width: `${r[k] * 10}%`, height: 6, borderRadius: 3, backgroundColor: GILT }} />
                 </View>
-                <Text style={{ fontFamily: Fonts.bodyBold, fontSize: 14, color: CREAM, width: 30, textAlign: 'right' }}>{r[k].toFixed(1)}</Text>
+                <Text numberOfLines={1} style={{ fontFamily: Fonts.bodyBold, fontSize: 14, color: CREAM, width: 40, textAlign: 'right' }}>{r[k].toFixed(1)}</Text>
               </View>
             ))}
           </View>

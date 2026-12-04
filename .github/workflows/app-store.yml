@@ -1,0 +1,79 @@
+name: App Store listing
+
+# The iPhone app's App Store listing, from mobile/store.config.json:
+#  * screenshots: the app's own screens in demo mode at the 6.7"/6.9" iPhone size, kept as a
+#    download on the run's page;
+#  * with "upload" ticked: the description, keywords, links, categories, age rating and
+#    screenshots go to App Store Connect (Expo's metadata push), then the reviewers' sign-in and
+#    notes are set and the newest 1.0.0 build is attached (scripts/app-review.mjs);
+#  * with "submit" ticked as well: the version is sent to Apple for review.
+# App Store Connect's privacy questions, the EU trader question and the App Review contact are
+# answered on Apple's website. Uses the same secrets as "Build test app".
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Upload the listing and screenshots to App Store Connect
+        type: boolean
+        default: false
+      submit:
+        description: Also send the version to Apple for review
+        type: boolean
+        default: false
+
+concurrency: app-store
+
+jobs:
+  listing:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+      EXPO_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      EXPO_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      EXPO_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      EXPO_APPLE_TEAM_TYPE: ${{ vars.APPLE_TEAM_TYPE || 'INDIVIDUAL' }}
+      ASC_APP_ID: ${{ secrets.ASC_APP_ID }}
+      APP_REVIEW_PASSWORD: ${{ secrets.APP_REVIEW_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - name: Make the screenshots
+        run: |
+          # Demo mode: no database settings, so the made-up pubs and ratings fill the screens.
+          env -u EXPO_PUBLIC_SUPABASE_URL -u EXPO_PUBLIC_SUPABASE_ANON_KEY npx expo export --platform web --output-dir "$RUNNER_TEMP/web"
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+          node scripts/store-screenshots.mjs "$RUNNER_TEMP/web" store/screenshots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-store-screenshots
+          path: mobile/store/screenshots
+      - name: Set up the App Store Connect key
+        if: inputs.upload
+        run: |
+          for v in ASC_API_KEY_P8 EXPO_ASC_KEY_ID EXPO_ASC_ISSUER_ID ASC_APP_ID; do
+            if [ -z "${!v}" ]; then echo "::error::Missing secret for $v (see Build test app)."; exit 1; fi
+          done
+          key=$(printf '%s' "$ASC_API_KEY_P8" | tr -d '\r')
+          body=$(printf '%s' "$key" | sed -e 's/-----BEGIN PRIVATE KEY-----//' -e 's/-----END PRIVATE KEY-----//' | tr -d ' \n\t')
+          { echo "-----BEGIN PRIVATE KEY-----"; printf '%s' "$body" | fold -w 64; echo; echo "-----END PRIVATE KEY-----"; } > "$RUNNER_TEMP/asc.p8"
+          echo "EXPO_ASC_API_KEY_PATH=$RUNNER_TEMP/asc.p8" >> "$GITHUB_ENV"
+      - name: Upload the listing and screenshots
+        if: inputs.upload
+        run: |
+          jq --arg id "$ASC_APP_ID" --arg key "$EXPO_ASC_API_KEY_PATH" --arg kid "$EXPO_ASC_KEY_ID" --arg iss "$EXPO_ASC_ISSUER_ID" \
+            '.submit = {production: {ios: {ascAppId: $id, ascApiKeyPath: $key, ascApiKeyId: $kid, ascApiKeyIssuerId: $iss}}}' eas.json > eas.tmp && mv eas.tmp eas.json
+          npx --yes eas-cli@latest metadata:push --profile production --non-interactive
+      - name: Reviewers' sign-in and notes, and the build
+        if: inputs.upload
+        run: node scripts/app-review.mjs ${{ inputs.submit && '--submit' || '' }}

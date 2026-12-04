@@ -1,0 +1,44 @@
+name: Remove a rating
+
+# Takes down a reported rating, or, with "restore", shows it again along with a hidden note
+# and photo. The rating's number is in the morning email of reported ratings.
+
+on:
+  workflow_dispatch:
+    inputs:
+      rating:
+        description: The rating's number, from the reports email
+        required: true
+      action:
+        description: Remove it, or restore it
+        type: choice
+        options: [remove, restore]
+        default: remove
+
+jobs:
+  moderate:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: yhttayboxljswczexspg
+      RATING: ${{ inputs.rating }}
+      ACTION: ${{ inputs.action }}
+    steps:
+      - name: Update the rating
+        run: |
+          id=$(printf '%s' "$RATING" | tr -d '[:space:]')
+          if ! [[ "$id" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]]; then
+            echo "::error::That isn't a rating number. Copy it from the reports email."
+            exit 1
+          fi
+          if [ "$ACTION" = remove ]; then change="removed = true"; else change="removed = false, note_hidden = false, photo_hidden = false"; fi
+          query="update public.ratings set $change where id = '$id' returning id"
+          res=$(curl -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+            -d "$(jq -n --arg q "$query" '{query: $q}')")
+          if ! jq -e 'type == "array" and length == 1' <<<"$res" > /dev/null; then
+            echo "::error::No rating has that number, or the change failed: $res"
+            exit 1
+          fi
+          done=$([ "$ACTION" = remove ] && echo "removed" || echo "restored")
+          echo "Rating $id $done." | tee -a "$GITHUB_STEP_SUMMARY"

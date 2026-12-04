@@ -1,8 +1,10 @@
 name: Quality alerts
 
 # Every morning, emails pubs on ratemyGuin for Pubs whose pint scores have dipped
-# (last 14 days against the 90 before). Needs SUPABASE_ACCESS_TOKEN and RESEND_API_KEY.
-# Without RESEND_API_KEY it does nothing; owners still see alerts in the owner area.
+# (last 14 days against the 90 before), and emails us the ratings people reported in the last
+# day (to the MODERATION_EMAIL variable, or hello@ratemyguin.com). Needs SUPABASE_ACCESS_TOKEN
+# and RESEND_API_KEY. Without RESEND_API_KEY it does nothing; owners still see alerts in the
+# owner area.
 
 on:
   schedule:
@@ -17,6 +19,7 @@ jobs:
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       PROJECT_REF: yhttayboxljswczexspg
       EMAIL_FROM: ${{ vars.ALERTS_FROM || 'alerts@mail.ratemyguin.com' }}
+      MODERATION_EMAIL: ${{ vars.MODERATION_EMAIL }}
     steps:
       - name: Send alerts
         run: |
@@ -38,3 +41,16 @@ jobs:
             curl -sS -o /dev/null -w "%{http_code}\n" -X POST https://api.resend.com/emails \
               -H "Authorization: Bearer $RESEND_API_KEY" -H "Content-Type: application/json" -d @mail.json
           done
+      - uses: actions/checkout@v4
+        if: ${{ !cancelled() }}
+      - uses: actions/setup-node@v4
+        if: ${{ !cancelled() }}
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: supabase/seed/package-lock.json
+      - name: Reported ratings
+        if: ${{ !cancelled() }}
+        run: |
+          npm ci --prefix supabase/seed
+          node supabase/seed/report-alerts.mjs

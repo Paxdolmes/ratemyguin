@@ -65,7 +65,9 @@ GitHub Actions workflows look after the database. They need the repository secre
 
   GitHub Actions is free for public repositories. GitHub only runs schedules from `main`, and switches them off after 60 days without activity in a public repository; the workflow re-enables itself each week, and if it is ever switched off, **Enable workflow** on its Actions page turns it back on.
 - **Load pubs from OpenStreetMap** is run by hand to load one area now. Pub data © OpenStreetMap contributors.
-- **Quality alerts** emails pubs on the paid plan each morning when their pint scores dip (needs `RESEND_API_KEY`).
+- **Quality alerts** emails pubs on the paid plan each morning when their pint scores dip, and emails us the ratings people reported in the last day, to hello@ratemyguin.com or the `MODERATION_EMAIL` variable (needs `RESEND_API_KEY`). A note or photo reported as offensive by two people is hidden at once until someone looks.
+- **Remove a rating** takes down a reported rating, or restores it with its note and photo, given the number from the reports email.
+- **App Store listing** makes the iPhone app's App Store screenshots (its own screens in demo mode, at the 6.7"/6.9" size) and, with **upload** ticked, sends `mobile/store.config.json`'s description, keywords, links, categories, age rating and screenshots to App Store Connect, sets the reviewers' sign-in and notes and attaches the newest build; **submit** sends it for review. App Store Connect's privacy questions, the EU trader question and the App Review contact are answered on Apple's site.
 
 Sign-in is by email code. Supabase's built-in email sender only allows a few emails an hour, so add your own SMTP provider (Auth → SMTP settings) before inviting testers.
 
