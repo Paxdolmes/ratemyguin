@@ -1,11 +1,11 @@
 import type { Metadata } from "next"
 import { CONTACT_EMAIL, LegalPage } from "@/components/legal/legal-page"
 
-export const metadata: Metadata = { title: "Privacy policy · ratemyGuin" }
+export const metadata: Metadata = { title: "Privacy policy" }
 
 export default function Privacy() {
   return (
-    <LegalPage eyebrow="Privacy" title="Your data, plainly." updated="2 December 2026">
+    <LegalPage eyebrow="Privacy" title="Your data, plainly." updated="4 December 2026">
       <p>
         ratemyGuin is an independent guide to the Guinness in London&apos;s pubs and beyond. This page explains what we collect, why, and what
         you can do about it. We are the data controller under UK GDPR. Questions: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
