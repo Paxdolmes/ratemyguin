@@ -55,7 +55,15 @@ const problems = [];
 page.on('pageerror', (e) => problems.push(e.message));
 for (const shot of SHOTS) {
   await page.goto(base + shot.path, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(2000); // fonts, and map tiles where there's a map
+  await page.waitForTimeout(2000); // fonts
+  if (await page.locator('.leaflet-container').count()) {
+    // The web build's map: wait for its tiles, and hide the zoom buttons the iPhone app doesn't
+    // have (the map credit stays).
+    await page.waitForFunction(() => document.querySelectorAll('.leaflet-tile-loaded').length >= 4, null, { timeout: 30000 })
+      .catch(() => console.warn(`${shot.name}: the map tiles didn't load`));
+    await page.addStyleTag({ content: '.leaflet-control-zoom { display: none !important; }' });
+    await page.waitForTimeout(1000);
+  }
   for (const text of shot.hide ?? []) {
     await page.getByText(text, { exact: false }).evaluateAll((els) => els.forEach((el) => (el.style.visibility = 'hidden')));
   }
