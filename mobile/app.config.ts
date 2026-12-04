@@ -33,7 +33,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   slug: v.slug,
   owner: 'ratemyguin',
   scheme: v.scheme,
-  version: '0.1.0',
+  version: '1.0.0',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   icon: './assets/icon.png',
