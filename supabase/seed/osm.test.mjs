@@ -22,7 +22,19 @@ test('a pub point becomes a row with its details', () => {
   assert.equal(row.phone, '+44 20 7946 0000');
   assert.equal(row.reservation, 'recommended');
   assert.deepEqual(row.osm_features, ['beer_garden', 'sport', 'step_free']);
+  assert.deepEqual(row.osm_vibes, []);
   assert.equal(row.opened_on, '2024-05-01');
+});
+
+test('the map says what a pub is like only from what it records', () => {
+  const vibes = (tags) => pubRow({ type: 'node', id: 1, lat: 51.5, lon: -0.1, tags: { name: 'The Bell', ...tags } }, london).osm_vibes;
+  assert.deepEqual(vibes({ heritage: '2', listed_status: 'Grade II' }), ['Traditional']);
+  assert.deepEqual(vibes({ HE_ref: '1066085' }), ['Traditional']);
+  assert.deepEqual(vibes({ historic: 'pub' }), ['Traditional']);
+  assert.deepEqual(vibes({ live_music: 'yes' }), ['Lively']);
+  assert.deepEqual(vibes({ karaoke: 'yes', heritage: '2' }), ['Traditional', 'Lively']);
+  assert.deepEqual(vibes({ heritage: 'no', live_music: 'no', historic: 'no' }), []);
+  assert.deepEqual(vibes({ name: 'Ye Olde Traditional Cosy Inn' }), []); // never from the name
 });
 
 test('buildings use their centre, and odd tags are left out', () => {
@@ -61,6 +73,7 @@ test('staging SQL embeds text safely', () => {
     { osm_id: 'node/1', name: "O'Neill's", address: '1 Road', country: 'Ireland', lon: -6.2, lat: 53.3, osm_features: [] },
   ]);
   assert.match(sql, /O''Neill''s/);
+  assert.match(sql, /coalesce\(r\.osm_vibes, '\{\}'\)/);
   assert.match(sql, /SRID=4326;POINT\(-6\.2 53\.3\)/);
 });
 
