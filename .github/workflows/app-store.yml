@@ -2,7 +2,7 @@ name: App Store listing
 
 # The iPhone app's App Store listing, from mobile/store.config.json:
 #  * screenshots: the app's own screens in demo mode at the 6.7"/6.9" iPhone size, kept as a
-#    download on the run's page;
+#    download on the run's page and on the app-store-screenshots branch;
 #  * with "upload" ticked: the description, keywords, links, categories, age rating and
 #    screenshots go to App Store Connect (Expo's metadata push), then the reviewers' sign-in and
 #    notes are set and the newest 1.0.0 build is attached (scripts/app-review.mjs);
@@ -21,6 +21,9 @@ on:
         description: Also send the version to Apple for review
         type: boolean
         default: false
+
+permissions:
+  contents: write # keeps the screenshots on the app-store-screenshots branch
 
 concurrency: app-store
 
@@ -58,6 +61,11 @@ jobs:
         with:
           name: app-store-screenshots
           path: mobile/store/screenshots
+      - name: Keep the screenshots on the app-store-screenshots branch
+        run: |
+          mkdir "$RUNNER_TEMP/shots" && cp store/screenshots/*.png "$RUNNER_TEMP/shots/" && cd "$RUNNER_TEMP/shots"
+          git init -q -b app-store-screenshots && git add . && git -c user.name=ratemyguin-bot -c user.email=bot@ratemyguin.com commit -qm "App Store screenshots $(date -u +%F)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" app-store-screenshots
       - name: Set up the App Store Connect key
         if: inputs.upload
         run: |
