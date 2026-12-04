@@ -26,6 +26,7 @@ const version = JSON.parse(readFileSync(new URL('../store.config.json', import.m
 
 // Apple's age rating questionnaire. Frequent alcohol references, people's own ratings and a
 // social side (profiles, following, a friends feed); 18+, as the app asks for at sign-in.
+// (ageRatingOverride, the old 17+ setting, can't be sent alongside ageRatingOverrideV2.)
 export const AGE_RATING = {
   'alcoholTobaccoOrDrugUseOrReferences': 'FREQUENT_OR_INTENSE',
   'contests': 'NONE',
@@ -43,7 +44,6 @@ export const AGE_RATING = {
   'gunsOrOtherWeapons': 'NONE',
   'unrestrictedWebAccess': false,
   'kidsAgeBand': null,
-  'ageRatingOverride': 'NONE',
   'koreaAgeRatingOverride': 'NONE',
   'ageRatingOverrideV2': 'EIGHTEEN_PLUS',
   'userGeneratedContent': true,
@@ -53,7 +53,10 @@ export const AGE_RATING = {
   'healthOrWellnessTopics': false,
   'parentalControls': false,
   'ageAssurance': false,
-  'socialMedia': true
+  'datingAndRelationships': false,
+  'sharedLocation': false, // location only finds pubs and checks a visit; nobody else sees it
+  'socialMedia': true, // profiles, following and a friends feed
+  'socialMediaAgeRestricted': true // sign-in is for people aged 18 and over
 };
 
 export const REVIEW_NOTES = `ratemyGuin lists the pubs of London and Dublin and lets adults rate the pint they were served.
@@ -98,7 +101,8 @@ if (!current) throw new Error(`No App Store version is open for editing. Run the
 console.log(`Version ${current.attributes.versionString} (${current.attributes.appStoreState})`);
 if (current.attributes.versionString !== version) console.warn(`::warning::store.config.json says ${version}, App Store Connect has ${current.attributes.versionString}`);
 
-let ready = true; // false while something only the owner can do is missing
+
+let ready = true; // false while anything is missing, so --submit won't send it
 
 // 1. The age rating, on the app info that's being edited.
 const infos = await api('GET', `/v1/apps/${appId}/appInfos`);
@@ -109,8 +113,9 @@ try {
   console.log('Age rating set');
 } catch (err) {
   // Apple adds questions now and then: show what it has, to add the new ones to AGE_RATING.
+  ready = false;
   console.log(`Apple's age rating attributes: ${JSON.stringify(declaration.data.attributes)}`);
-  throw err;
+  console.warn(`::warning::The age rating wasn't set. ${err.message.replace(/\n/g, ' ')}`);
 }
 
 // 2. The reviewers' sign-in and notes. Apple takes them only with the App Review contact.
