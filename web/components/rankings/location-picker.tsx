@@ -1,6 +1,8 @@
 "use client"
 
 import { ChevronDown, LocateFixed } from "lucide-react"
+import { PlaceSearch } from "@/components/place-search"
+import type { FoundPlace } from "@/lib/geocode"
 import { LOCATIONS, PLACES, type LocationKey } from "@/lib/pubs"
 import { cn } from "@/lib/utils"
 
@@ -8,16 +10,25 @@ export function LocationPicker({
   value,
   onChange,
   locating,
+  place,
+  onPlace,
+  near,
 }: {
   value: LocationKey
   onChange: (key: LocationKey) => void
   locating?: boolean
+  /** The place found by "Near a place", while it's showing. */
+  place?: FoundPlace | null
+  onPlace: (place: FoundPlace) => void
+  /** Where "Near a place" looks first. */
+  near?: { lat: number; lng: number }
 }) {
   const all = Object.keys(LOCATIONS) as LocationKey[]
-  const keys = all.filter((k) => !PLACES[k].hood)
+  const keys = all.filter((k) => !PLACES[k].hood && k !== "place")
   const hoods = all.filter((k) => PLACES[k].hood).sort((a, b) => PLACES[a].label.localeCompare(PLACES[b].label))
   const hoodActive = PLACES[value].hood
   return (
+    <div className="flex flex-wrap items-start gap-1.5">
     <div role="radiogroup" aria-label="Location" className="flex flex-wrap gap-1.5">
       {keys.map((key) => {
         const active = key === value
@@ -66,6 +77,8 @@ export function LocationPicker({
           ))}
         </select>
       </label>
+    </div>
+      <PlaceSearch active={value === "place" ? place : null} near={near} onFound={onPlace} />
     </div>
   )
 }

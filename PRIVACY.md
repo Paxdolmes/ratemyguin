@@ -19,7 +19,7 @@ The same policy is on the website: <https://ratemyguin.com/privacy/>.
 - **Your position while the app is open**, to show the pubs and offers near you. The app asks our server for pubs
   around it; that position is not stored and is never linked to your account. The app does not use your location when
   it's closed. If you search for pubs near somewhere else, your phone's own maps service (Apple or Google) finds the
-  place you typed.
+  place you typed in the app; on the website, your browser asks OpenStreetMap's place search (Nominatim) instead.
 - **Your lists, follows and blocks.**
 - **The weekly digest, if you switch it on** in the app: your phone's push notification token and the city to send
   news about, never your location. Switch it off, or sign out, and the token is deleted.

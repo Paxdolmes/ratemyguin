@@ -16,7 +16,7 @@ export default function Privacy() {
         <li><b>Your account:</b> your email address, name and handle. When you sign up we ask your date of birth to check you&apos;re 18 or over, then keep only the fact that you confirmed it, not the date.</li>
         <li><b>Your ratings:</b> scores, tags, notes, the date of your visit, and any photo you add. These are public unless you rate anonymously or make your profile private.</li>
         <li><b>Where you rated from:</b> when you rate, your phone or browser shares its location once so we can check you were at the pub (within 75 metres). We store that point with the rating to mark it verified and never show it to anyone.</li>
-        <li><b>Your position while the app or map is open,</b> to show the pubs and offers near you. We use it to find pubs around you and don&apos;t store it or link it to your account. Searching for pubs near somewhere else in the app uses your phone&apos;s own maps service (Apple or Google) to find the place you typed.</li>
+        <li><b>Your position while the app or map is open,</b> to show the pubs and offers near you. We use it to find pubs around you and don&apos;t store it or link it to your account. Searching for pubs near somewhere else in the app uses your phone&apos;s own maps service (Apple or Google) to find the place you typed; on the website, your browser asks OpenStreetMap&apos;s place search (Nominatim) instead.</li>
         <li><b>Your lists, follows and blocks.</b></li>
         <li><b>The weekly digest, if you switch it on in the app:</b> your phone&apos;s push notification token and the city to send news about, never your location. Switch it off (or sign out) and the token is deleted.</li>
         <li><b>Crash reports:</b> when the app or site hits an error, the error message, the screen, the app version and, if you&apos;re signed in, your account, so we can fix it.</li>
@@ -39,7 +39,7 @@ export default function Privacy() {
         <li>Cloudflare (website hosting)</li>
         <li>Resend (sign-in and alert emails)</li>
         <li>Stripe (payments from pubs only)</li>
-        <li>OpenStreetMap (map tiles; your browser fetches these directly)</li>
+        <li>OpenStreetMap (map tiles, and place search on the website; your browser fetches these directly)</li>
         <li>Expo, Apple and Google (to deliver the app and, if you switch on the digest, its notifications)</li>
       </ul>
       <p>

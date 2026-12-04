@@ -8,6 +8,7 @@ import { NotYetRatedChip } from "@/components/band-chip"
 import { FilterChips, type Filters, type SortKey } from "./filter-chips"
 import { LeagueTable, type LeagueRow } from "./league-table"
 import { LocationPicker } from "./location-picker"
+import type { FoundPlace } from "@/lib/geocode"
 import { FeaturedStrip } from "./featured-strip"
 import { PriceIndex } from "./price-index"
 import { useMediaQuery } from "@/hooks/use-media-query"
@@ -25,6 +26,9 @@ export function RankingsView() {
   const [origin, setOrigin] = useState(FULHAM_BROADWAY)
   const [locating, setLocating] = useState(false)
   const [locationNote, setLocationNote] = useState<string | null>(null)
+  const [place, setPlace] = useState<FoundPlace | null>(null)
+  // Near me and Near a place both show the pubs around a point: the phone's, or the place's.
+  const aroundPoint = location === "near" || location === "place"
   const isDesktop = useMediaQuery("(min-width: 1024px)")
 
   const handleLocation = (key: LocationKey) => {
@@ -50,8 +54,16 @@ export function RankingsView() {
     )
   }
 
+  // "Near a place": the pubs around somewhere typed in.
+  const handlePlace = (found: FoundPlace) => {
+    setPlace(found)
+    setOrigin({ lat: found.lat, lng: found.lng })
+    setLocation("place")
+    setLocationNote(null)
+  }
+
   const sortOrigin = useMemo(() => {
-    if (location === "near") return origin
+    if (location === "near" || location === "place") return origin
     const c = PLACES[location].center
     return { lat: c[0], lng: c[1] }
   }, [location, origin])
@@ -95,11 +107,11 @@ export function RankingsView() {
   )
   const ratedCount = inArea.length - unratedNamed.length
   const allPoints = useMemo<[number, number, string, string][]>(() => unratedNamed.map((p) => [p.lat, p.lng, p.slug, p.name]), [unratedNamed])
-  const showDistance = location === "near" || sort === "nearest" || sort === "balanced"
+  const showDistance = aroundPoint || sort === "nearest" || sort === "balanced"
 
   const mapCenter = useMemo<[number, number]>(
-    () => (location === "near" ? [origin.lat, origin.lng] : PLACES[location].center),
-    [location, origin],
+    () => (aroundPoint ? [origin.lat, origin.lng] : PLACES[location].center),
+    [aroundPoint, location, origin],
   )
 
   const map = (
@@ -126,9 +138,26 @@ export function RankingsView() {
             id="rankings-heading"
             className="font-display text-4xl font-semibold leading-[0.95] text-balance md:text-6xl"
           >
-            {PLACES[location].hood ? `The best pint in ${PLACES[location].label}` : location === "london" ? "The best pint in London" : "The best pint near you"}
+            {PLACES[location].hood
+              ? `The best pint in ${PLACES[location].label}`
+              : location === "london"
+                ? "The best pint in London"
+                : location === "dublin"
+                  ? "The best pint in Dublin"
+                  : location === "uk"
+                    ? "The best pint in the UK"
+                    : location === "place" && place
+                    ? `The best pint near ${place.label}`
+                    : "The best pint near you"}
           </h1>
-          <LocationPicker value={location} onChange={handleLocation} locating={locating} />
+          <LocationPicker
+            value={location}
+            onChange={handleLocation}
+            locating={locating}
+            place={place}
+            onPlace={handlePlace}
+            near={location === "dublin" ? { lat: PLACES.dublin.center[0], lng: PLACES.dublin.center[1] } : aroundPoint ? origin : { lat: PLACES.london.center[0], lng: PLACES.london.center[1] }}
+          />
           {locationNote && (
             <p role="status" className="text-sm text-muted-foreground">
               {locationNote}
@@ -185,8 +214,8 @@ export function RankingsView() {
         )}
 
         <FeaturedStrip
-          city={location === "near" || location === "uk" ? undefined : (PLACES[location].city ?? (PLACES[location].hood ? "London" : undefined))}
-          origin={location === "near" ? origin : PLACES[location].hood ? sortOrigin : null}
+          city={aroundPoint || location === "uk" ? undefined : (PLACES[location].city ?? (PLACES[location].hood ? "London" : undefined))}
+          origin={aroundPoint ? origin : PLACES[location].hood ? sortOrigin : null}
         />
 
         {!isDesktop && (
