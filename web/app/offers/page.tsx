@@ -2,11 +2,13 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Footprints, LocateFixed, Tag } from "lucide-react"
 import { MapLoader } from "@/components/map/map-loader"
+import { PlaceSearch } from "@/components/place-search"
 import { OfferSource, offerDays } from "@/components/pub/pub-extras"
 import { OFFER_KINDS, offersNear, type Offer } from "@/lib/live"
+import type { FoundPlace } from "@/lib/geocode"
 import { FULHAM_BROADWAY, pubHref } from "@/lib/pubs"
 import { cn } from "@/lib/utils"
 
@@ -14,23 +16,43 @@ const RADII = [1000, 3000, 10000]
 
 export default function OffersPage() {
   const [origin, setOrigin] = useState(FULHAM_BROADWAY)
-  const [located, setLocated] = useState<"idle" | "busy" | "yes" | "no">("idle")
+  const [located, setLocated] = useState<"idle" | "busy" | "yes" | "no" | "place">("idle")
+  const [place, setPlace] = useState<FoundPlace | null>(null)
+  // Each "where am I?" gets a number, so a slow answer can't replace a place typed in since.
+  const asked = useRef(0)
   const [radius, setRadius] = useState(3000)
   const [offers, setOffers] = useState<Offer[] | null>(null)
   const router = useRouter()
   const openPub = useCallback((id: string) => router.push(pubHref({ slug: id })), [router])
 
   const locate = useCallback(() => {
-    if (!("geolocation" in navigator)) return setLocated("no")
+    const ticket = ++asked.current
+    setPlace(null)
+    if (!("geolocation" in navigator)) {
+      setOrigin(FULHAM_BROADWAY)
+      return setLocated("no")
+    }
     setLocated("busy")
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if (ticket !== asked.current) return
         setOrigin({ lat: pos.coords.latitude, lng: pos.coords.longitude })
         setLocated("yes")
       },
-      () => setLocated("no"),
+      () => {
+        if (ticket !== asked.current) return
+        setOrigin(FULHAM_BROADWAY)
+        setLocated("no")
+      },
       { timeout: 8000, maximumAge: 60000 },
     )
+  }, [])
+  // "Near a place": the offers around somewhere typed in.
+  const showPlace = useCallback((found: FoundPlace) => {
+    asked.current++
+    setPlace(found)
+    setOrigin({ lat: found.lat, lng: found.lng })
+    setLocated("place")
   }, [])
   useEffect(() => {
     locate()
@@ -50,7 +72,9 @@ export default function OffersPage() {
     <main className="flex flex-col">
       <section className="bg-cream">
         <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-3 px-4 py-10 md:px-8 md:py-12">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-pub">Offers near me</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-pub">
+            {located === "place" && place ? `Offers near ${place.label}` : "Offers near me"}
+          </p>
           <h1 className="font-display text-5xl font-semibold leading-[0.95] md:text-6xl">Deals from pubs nearby.</h1>
           <p className="max-w-2xl text-muted-foreground text-pretty">
             Food deals, quiz nights and fair-priced pints, posted by pubs or found on their own websites. Offers never affect the
@@ -65,6 +89,7 @@ export default function OffersPage() {
               <LocateFixed className="size-4" aria-hidden="true" />
               {located === "busy" ? "Finding you…" : located === "yes" ? "Near you" : "Use my location"}
             </button>
+            <PlaceSearch active={located === "place" ? place : null} near={origin} onFound={showPlace} />
             {RADII.map((r) => (
               <button
                 key={r}

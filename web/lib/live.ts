@@ -116,7 +116,7 @@ function toPub(r: DirectoryRow, origin?: { lat: number; lng: number }): Pub {
 async function loadArea(key: LocationKey, origin: { lat: number; lng: number }): Promise<Pub[]> {
   const loc = PLACES[key]
   if (loc.radiusKm) {
-    const centre = key === "near" ? origin : { lat: loc.center[0], lng: loc.center[1] }
+    const centre = key === "near" || key === "place" ? origin : { lat: loc.center[0], lng: loc.center[1] }
     const { data, error } = await supabase.rpc("pub_directory_near", { p_lat: centre.lat, p_lng: centre.lng, p_radius_m: Math.round(loc.radiusKm * 1000) })
     if (error) throw error
     return (data as DirectoryRow[]).map((r) => toPub(r, centre))

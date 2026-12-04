@@ -158,6 +158,8 @@ const hood = (label: string, lat: number, lng: number, radiusKm = 1.3): Place =>
 
 export const LOCATIONS = {
   near: { label: "Near me", center: [51.4802, -0.1953], zoom: 14, radiusKm: 2.5 },
+  // Somewhere typed into "Near a place"; the page passes the place found as the origin.
+  place: { label: "Near a place", center: [51.508, -0.14], zoom: 14, radiusKm: 2.5 },
   london: { label: "London", center: [51.508, -0.14], zoom: 11, city: "London" },
   uk: { label: "UK", center: [53.4, -2.4], zoom: 6, country: "United Kingdom" },
   dublin: { label: "Dublin", center: [53.344, -6.272], zoom: 13, city: "Dublin" },
