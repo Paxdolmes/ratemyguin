@@ -32,7 +32,7 @@ export function PriceIndexCard({ city }: { city: string }) {
 
   return (
     <Card style={{ gap: 8 }}>
-      <Small>What a pint of Guinness costs in {city}</Small>
+      <Small>What a pint of Guin costs in {city}</Small>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
         <Text style={{ fontFamily: Fonts.display, fontSize: 40, lineHeight: 44, color: c.ink }}>{formatPrice(last.median_pence)}</Text>
         {before && change !== 0 ? (

@@ -145,7 +145,7 @@ export default function Discover() {
           {rated === 0 && list.length > 0 ? (
             <View style={{ backgroundColor: c.stout, borderRadius: 20, padding: 18, gap: 10 }}>
               <Body style={{ color: c.cream, fontFamily: Fonts.displayBold, fontSize: 21 }}>No pints rated around here yet</Body>
-              <Body style={{ color: c.cream, opacity: 0.8 }}>Rate the first Guinness and put your local at the top of the table. Pubs need 3 ratings to get an Excellence Index.</Body>
+              <Body style={{ color: c.cream, opacity: 0.8 }}>Rate the first Guin and put your local at the top of the table. Pubs need 3 ratings to get an Excellence Index.</Body>
               <Button label="Rate a pint" onPress={() => router.push('/rate')} />
             </View>
           ) : null}

@@ -79,7 +79,7 @@ function Certificate() {
             <strong>Scan to see what drinkers say</strong>, and rate your pint here.
           </p>
         </div>
-        <p className="text-[11px] text-muted-foreground">Independent award. Not official Guinness recognition.</p>
+        <p className="text-[11px] text-muted-foreground">Independent award, not from any brewery.</p>
       </article>
       <button
         type="button"

@@ -21,7 +21,7 @@ export function PriceIndex({ city = "London" }: { city?: string }) {
   return (
     <section aria-labelledby="price-heading" className="mt-4 flex flex-col gap-3 rounded-2xl border border-border bg-paper p-5 md:p-6">
       <h2 id="price-heading" className="text-sm font-semibold text-muted-foreground">
-        What a pint of Guinness costs in {city}
+        What a pint of Guin costs in {city}
       </h2>
       <p className="flex items-end gap-3">
         <span className="font-display text-5xl font-semibold tabular-nums">{pounds(last.pence)}</span>

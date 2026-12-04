@@ -31,7 +31,7 @@ export default function NewOpeningsPage() {
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-pub">New openings</p>
           <h1 className="font-display text-5xl font-semibold leading-[0.95] md:text-6xl">New pubs, first pints.</h1>
           <p className="max-w-2xl text-muted-foreground text-pretty">
-            London&apos;s newest pubs and the ones about to open. Be among the first to rate the Guinness and put them on the table.
+            London&apos;s newest pubs and the ones about to open. Be among the first to rate the Guin and put them on the table.
           </p>
           <div className="flex gap-2 pt-2" role="tablist">
             {(

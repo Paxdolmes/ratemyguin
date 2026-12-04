@@ -27,7 +27,7 @@ export default function PintCard() {
   if (!pub) return <ScreenMessage message="We couldn't find that pub." />;
 
   const shareLink = () =>
-    Share.share({ message: `${r.overall.toFixed(1)}/10 for the Guinness at ${pub.name}. Rated on ratemyGuin: https://ratemyguin.com/pub/?id=${pub.id}` }).catch(() => {});
+    Share.share({ message: `${r.overall.toFixed(1)}/10 for the Guin at ${pub.name}. Rated on ratemyGuin: https://ratemyguin.com/pub/?id=${pub.id}` }).catch(() => {});
   const share = async () => {
     setBusy(true);
     try {
