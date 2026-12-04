@@ -44,6 +44,12 @@ export function pubRow(el, area) {
     (t.music === 'no' || t.tv === 'no') && 'quiet',
     t.wheelchair === 'yes' && 'step_free',
   ].filter(Boolean);
+  // What the map itself records about what a pub is like (never guessed from its name): a
+  // listed or historic building is Traditional; live music or karaoke is Lively.
+  const vibes = [
+    (yes(t, 'heritage') || yes(t, 'listed_status') || yes(t, 'HE_ref') || yes(t, 'historic')) && 'Traditional',
+    (t.live_music === 'yes' || t.karaoke === 'yes') && 'Lively',
+  ].filter(Boolean);
   const phone = (t.phone || t['contact:phone'] || '').split(';')[0].trim();
   const website = t.website || t['contact:website'] || null;
   return {
@@ -60,6 +66,7 @@ export function pubRow(el, area) {
     brand_wikidata: t['brand:wikidata'] || null,
     image_url: t.image?.startsWith('http') ? t.image : commons,
     osm_features: features,
+    osm_vibes: vibes,
     opened_on: /^\d{4}(-\d{2}(-\d{2})?)?$/.test(t.start_date ?? '') ? `${t.start_date}-01-01`.slice(0, 10) : null,
     phone: phone && phone.length <= 40 ? phone : null,
     reservation: ['yes', 'no', 'required', 'recommended'].includes(t.reservation) ? t.reservation : null,
@@ -80,11 +87,11 @@ export function pubRows(elements, area) {
 export function stagingSql(run, rows) {
   const data = rows.map(({ lon, lat, ...r }) => ({ ...r, location: `SRID=4326;POINT(${Number(lon)} ${Number(lat)})` }));
   return `insert into private.osm_pub_import (run_id, osm_id, name, address, neighbourhood, country, location,
-    opening_hours, website, brand, brand_wikidata, image_url, osm_features, opened_on, phone, reservation)
+    opening_hours, website, brand, brand_wikidata, image_url, osm_features, osm_vibes, opened_on, phone, reservation)
   select ${lit(run)}, r.osm_id, r.name, r.address, r.neighbourhood, r.country, r.location::extensions.geography,
-    r.opening_hours, r.website, r.brand, r.brand_wikidata, r.image_url, coalesce(r.osm_features, '{}'), r.opened_on,
-    r.phone, r.reservation
+    r.opening_hours, r.website, r.brand, r.brand_wikidata, r.image_url, coalesce(r.osm_features, '{}'),
+    coalesce(r.osm_vibes, '{}'), r.opened_on, r.phone, r.reservation
   from jsonb_to_recordset(${jsonb(data)}) as r(osm_id text, name text, address text, neighbourhood text, country text,
     location text, opening_hours text, website text, brand text, brand_wikidata text, image_url text,
-    osm_features text[], opened_on date, phone text, reservation text)`;
+    osm_features text[], osm_vibes text[], opened_on date, phone text, reservation text)`;
 }

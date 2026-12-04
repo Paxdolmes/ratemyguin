@@ -26,6 +26,10 @@ on:
         description: "iPhone: re-make the Apple signing profile (after adding a feature such as push notifications)"
         type: boolean
         default: false
+      submit_latest:
+        description: "iPhone: don't build, send the latest finished build to TestFlight again (if its upload got stuck)"
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -108,7 +112,7 @@ jobs:
           fi
           echo "EXPO_ASC_API_KEY_PATH=$RUNNER_TEMP/asc.p8" >> "$GITHUB_ENV"
       - name: Build
-        if: ${{ !inputs.only_check }}
+        if: ${{ !inputs.only_check && !inputs.submit_latest }}
         env:
           NEW_SIGNING: ${{ inputs.new_signing }}
         run: |
@@ -137,3 +141,13 @@ jobs:
           export EAS_BUILD_NO_EXPO_GO_WARNING=true
           timeout 900 env -u CI -u GITHUB_ACTIONS -u CONTINUOUS_INTEGRATION -u BUILD_NUMBER -u RUN_ID script -qefc "npx --yes eas-cli@latest build --platform $PLATFORM --profile $profile --no-wait $submit" /dev/null < <(while sleep 3; do printf '\r'; done) | tee setup.log
           grep -qiE "build details|builds/|Build queued" setup.log
+      - name: Send the latest build to TestFlight
+        if: inputs.submit_latest && env.PLATFORM == 'ios' && !inputs.only_check
+        run: |
+          if [ -z "$ASC_APP_ID" ]; then echo "::error::Add the ASC_APP_ID secret first."; exit 1; fi
+          profile=production
+          [ "$APP_VARIANT" = pubs ] && profile=production-pubs
+          export profile
+          jq --arg id "$ASC_APP_ID" --arg key "$EXPO_ASC_API_KEY_PATH" --arg kid "$EXPO_ASC_KEY_ID" --arg iss "$EXPO_ASC_ISSUER_ID" \
+            '.submit = {($ENV.profile): {ios: {ascAppId: $id, ascApiKeyPath: $key, ascApiKeyId: $kid, ascApiKeyIssuerId: $iss}}}' eas.json > eas.tmp && mv eas.tmp eas.json
+          npx --yes eas-cli@latest submit --platform ios --profile "$profile" --latest --non-interactive --no-wait
